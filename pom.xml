@@ -13,6 +13,10 @@
     <version>0.0.1-SNAPSHOT</version>
     <name>stagehand</name>
     <description>stagehand</description>
+    <modules>
+        <module>api-gateway</module>
+        <module>worker-service</module>
+    </modules>
     <url/>
     <licenses>
         <license/>
