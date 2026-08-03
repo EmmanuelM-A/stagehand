@@ -32,3 +32,8 @@ build/
 ### Editors & IDEs ###
 .vscode/
 .idea
+
+### Ignore these files ###
+/docs
+.env
+.env
