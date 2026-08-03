@@ -18,5 +18,8 @@ jobs:
           java-version: '22'
           distribution: 'temurin'
 
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
       - name: Build with Maven
         run: ./mvnw clean install -DskipTests
