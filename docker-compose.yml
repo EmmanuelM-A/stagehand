@@ -4,7 +4,7 @@ services:
     container_name: stagehand-postgres
     environment:
       POSTGRES_USER: stagehand
-      POSTGRES_PASSWORD: secret
+      POSTGRES_PASSWORD: stagehand
       POSTGRES_DB: stagehand
     ports:
       - "5432:5432"
