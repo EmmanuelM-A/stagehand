@@ -1,7 +1,7 @@
 package com.ema.apigateway.auth.entities;
 
 
-import com.ema.apigateway.auth.entities.domain.UserRole;
+import com.ema.apigateway.auth.domain.UserRole;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
