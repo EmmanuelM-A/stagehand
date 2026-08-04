@@ -20,6 +20,3 @@ spring:
     access-key: stagehand
     secret-key: stagehand123
     bucket: stagehand-files
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
