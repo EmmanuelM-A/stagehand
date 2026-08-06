@@ -1,6 +1,5 @@
 package com.ema.apigateway.auth.entities;
 
-
 import com.ema.apigateway.auth.domain.UserRole;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -17,6 +16,7 @@ public class User {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Column(nullable = false, unique = true, length = 255)
     @Setter
     private String email;
 
@@ -25,22 +25,17 @@ public class User {
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     @Setter
     private UserRole role;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    @Column(name = "updated_at", nullable = false)
-    @Setter
-    private Instant updatedAt;
-
     protected User() {}
 
     @Override
     public String toString() {
-        return "User[email: " + email + ", role: " + role +
-               ", createdAt: " + createdAt +
-               ", updatedAt: " + updatedAt + "]";
+        return "User[email: " + email + ", role: " + role + ", createdAt: " + createdAt + "]";
     }
 }

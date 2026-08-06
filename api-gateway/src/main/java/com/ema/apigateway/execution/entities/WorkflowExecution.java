@@ -1,0 +1,34 @@
+package com.ema.apigateway.execution.entities;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Getter
+@Table(name = "workflow_executions")
+public class WorkflowExecution {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(name = "workflow_id", nullable = false)
+    @Setter
+    private UUID workflowId;
+
+    @Column(nullable = false, length = 20)
+    @Setter
+    private String status;
+
+    @Column(name = "started_at", nullable = false)
+    private Instant startedAt;
+
+    @Column(name = "finished_at")
+    @Setter
+    private Instant finishedAt;
+
+    protected WorkflowExecution() {}
+}

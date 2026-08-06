@@ -2,12 +2,9 @@ package com.ema.apigateway.auth.entities;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -28,7 +25,7 @@ public class RefreshToken {
     @Setter
     private UUID userId;
 
-    @Column(name = "token_hash")
+    @Column(name = "token_hash", nullable = false)
     @Setter
     private String tokenHash;
 
@@ -44,10 +41,6 @@ public class RefreshToken {
 
     @Override
     public String toString() {
-        return "RefreshToken[" +
-                "userId:" + userId +
-                ", expiresAt:" + expiresAt +
-                ", revoked:" + revoked +
-                ']';
+        return "RefreshToken[userId:" + userId + ", expiresAt:" + expiresAt + ", revoked:" + revoked + "]";
     }
 }
