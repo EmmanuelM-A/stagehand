@@ -2,8 +2,7 @@ package com.ema.apigateway.auth.entities;
 
 import com.ema.apigateway.auth.domain.UserRole;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -11,6 +10,7 @@ import java.util.UUID;
 @Entity
 @Getter
 @Table(name = "users")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -31,7 +31,12 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    protected User() {}
+    public User(String email, String passwordHash, UserRole role, Instant createdAt) {
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
+        this.createdAt = createdAt;
+    }
 
     @Override
     public String toString() {
