@@ -3,6 +3,7 @@ package com.ema.apigateway.auth.repositories;
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.interfaces.UserRepository;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
         "spring.datasource.driverClassName=org.h2.Driver",
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
+@Tag("integration(db-repo:user)")
 class UserRepositoryIntegrationTest {
 
     @Autowired
