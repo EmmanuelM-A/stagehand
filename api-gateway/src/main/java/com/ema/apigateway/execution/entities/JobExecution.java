@@ -16,11 +16,9 @@ public class JobExecution {
     private UUID id;
 
     @Column(name = "execution_id", nullable = false)
-    @Setter
     private UUID executionId;
 
     @Column(name = "step_id", nullable = false)
-    @Setter
     private UUID stepId;
 
     @Column(nullable = false, length = 20)

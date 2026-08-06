@@ -16,19 +16,15 @@ public class FileMetadata {
     private UUID id;
 
     @Column(name = "user_id", nullable = false)
-    @Setter
     private UUID userId;
 
     @Column(name = "storage_key", nullable = false, length = 500)
-    @Setter
     private String storageKey;
 
     @Column(name = "original_filename", nullable = false, length = 255)
-    @Setter
     private String originalFilename;
 
     @Column(name = "content_type", length = 100)
-    @Setter
     private String contentType;
 
     @Column(name = "uploaded_at", nullable = false)

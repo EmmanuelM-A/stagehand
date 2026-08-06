@@ -16,20 +16,19 @@ public class Workflow {
     private UUID id;
 
     @Column(name = "user_id", nullable = false)
-    @Setter
     private UUID userId;
 
     @Column(nullable = false, length = 255)
     @Setter
     private String name;
 
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
     @Version
     @Column(nullable = false)
     @Setter
     private int version;
-
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
 
     protected Workflow() {}
 

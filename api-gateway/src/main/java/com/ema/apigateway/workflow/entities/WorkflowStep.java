@@ -15,7 +15,6 @@ public class WorkflowStep {
     private UUID id;
 
     @Column(name = "workflow_id", nullable = false)
-    @Setter
     private UUID workflowId;
 
     @Column(name = "step_order", nullable = false)
@@ -23,7 +22,6 @@ public class WorkflowStep {
     private int stepOrder;
 
     @Column(name = "step_type", nullable = false, length = 50)
-    @Setter
     private String stepType;
 
     @Column(columnDefinition = "jsonb")

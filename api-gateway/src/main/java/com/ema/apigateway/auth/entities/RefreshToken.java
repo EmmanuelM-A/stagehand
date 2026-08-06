@@ -22,15 +22,12 @@ public class RefreshToken {
     private UUID id;
 
     @Column(name = "user_id", nullable = false)
-    @Setter
     private UUID userId;
 
     @Column(name = "token_hash", nullable = false)
-    @Setter
     private String tokenHash;
 
     @Column(name = "expires_at", nullable = false)
-    @Setter
     private Instant expiresAt;
 
     @Column(nullable = false)

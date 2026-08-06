@@ -17,7 +17,6 @@ public class User {
     private UUID id;
 
     @Column(nullable = false, unique = true, length = 255)
-    @Setter
     private String email;
 
     @Column(name = "password_hash", nullable = false)

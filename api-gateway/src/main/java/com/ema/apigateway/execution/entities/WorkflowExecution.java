@@ -16,7 +16,6 @@ public class WorkflowExecution {
     private UUID id;
 
     @Column(name = "workflow_id", nullable = false)
-    @Setter
     private UUID workflowId;
 
     @Column(nullable = false, length = 20)
