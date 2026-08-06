@@ -24,12 +24,11 @@ public class RefreshToken {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    @Column(name = "user_id", nullable = false)
     @Setter
-    private User user;
+    private UUID userId;
 
-    @Column(name = "token_hash", nullable = false)
+    @Column(name = "token_hash")
     @Setter
     private String tokenHash;
 
@@ -42,4 +41,13 @@ public class RefreshToken {
     private boolean revoked;
 
     protected RefreshToken() {}
+
+    @Override
+    public String toString() {
+        return "RefreshToken[" +
+                "userId:" + userId +
+                ", expiresAt:" + expiresAt +
+                ", revoked:" + revoked +
+                ']';
+    }
 }
