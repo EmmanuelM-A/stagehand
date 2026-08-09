@@ -9,13 +9,4 @@ public record ErrorResponse(
         String message,
         ErrorInfo error
 ) {
-    public static <T> ErrorResponse success(
-            String message,
-            String errorCode,
-            Map<String, Object> details,
-            String stackTrace
-    ) {
-        ErrorInfo error = new ErrorInfo(errorCode, details, stackTrace);
-        return new ErrorResponse(false, Instant.now(), message, error);
-    }
 }
