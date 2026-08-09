@@ -1,12 +1,14 @@
 package com.ema.apigateway.responses;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.Instant;
 import java.util.Map;
 
 public record ErrorResponse(
-        boolean success,
-        Instant timestamp,
-        String message,
-        ErrorInfo error
+    @NotNull boolean success,
+    @NotNull Instant timestamp,
+    @NotNull String message,
+    @NotNull ErrorInfo error
 ) {
 }
