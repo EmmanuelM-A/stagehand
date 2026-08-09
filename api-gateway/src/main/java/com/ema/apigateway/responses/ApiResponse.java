@@ -21,4 +21,21 @@ public class ApiResponse<T> {
         ErrorInfo error = new ErrorInfo(errorCode, details, stackTrace);
         return new ErrorResponse(false, Instant.now(), message, error);
     }
+
+    public static <T> ErrorResponse error(
+            String message,
+            String errorCode,
+            Map<String, Object> details
+    ) {
+        ErrorInfo error = new ErrorInfo(errorCode, details, null);
+        return new ErrorResponse(false, Instant.now(), message, error);
+    }
+
+    public static <T> ErrorResponse error(
+            String message,
+            String errorCode
+    ) {
+        ErrorInfo error = new ErrorInfo(errorCode, null, null);
+        return new ErrorResponse(false, Instant.now(), message, error);
+    }
 }
