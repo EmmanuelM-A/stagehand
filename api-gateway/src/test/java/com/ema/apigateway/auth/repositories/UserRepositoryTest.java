@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
         "spring.datasource.driverClassName=org.h2.Driver",
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
-@Tag("integration(db-repo:user)")
-class UserRepositoryIntegrationTest {
+@Tag("integration:db-repo")
+class UserRepositoryTest {
 
     @Autowired
     private UserRepository userRepository;
