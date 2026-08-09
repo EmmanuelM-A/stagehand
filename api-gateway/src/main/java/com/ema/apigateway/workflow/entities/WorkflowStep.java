@@ -1,10 +1,12 @@
 package com.ema.apigateway.workflow.entities;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.util.UUID;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Getter
@@ -24,7 +26,8 @@ public class WorkflowStep {
     @Column(name = "step_type", nullable = false, length = 50)
     private String stepType;
 
-    @Column(columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "config")
     @Setter
     private String config;
 
