@@ -1,5 +1,6 @@
 package com.ema.apigateway.exceptions;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -11,22 +12,22 @@ import java.util.Map;
  */
 @Getter
 public class ApiException extends RuntimeException {
-    private final String errorCode;
+    @NotNull private final String errorCode;
     private final Map<String, Object> details;
-    private final HttpStatus status;
+    @NotNull private final HttpStatus statusCode;
     private final HttpHeaders headers;
 
     public ApiException(
-        String message,
-        String errorCode,
+        @NotNull String message,
+        @NotNull String errorCode,
         Map<String, Object> details,
-        HttpStatus status,
+        @NotNull HttpStatus status,
         HttpHeaders headers
     ) {
         super(message);
         this.errorCode = errorCode;
         this.details = details;
-        this.status = status;
+        this.statusCode = status;
         this.headers = headers;
     }
 }
