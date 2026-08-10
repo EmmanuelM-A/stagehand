@@ -1,0 +1,110 @@
+package com.ema.apigateway.middlewares;
+
+import com.ema.apigateway.config.ApplicationSettings;
+import com.ema.apigateway.exceptions.ApiException;
+import com.ema.apigateway.responses.ApiResponse;
+import com.ema.apigateway.responses.ErrorResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.Map;
+
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+    private final ApplicationSettings appSettings;
+
+    public GlobalExceptionHandler(ApplicationSettings appSettings) {
+        this.appSettings = appSettings;
+    }
+
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ErrorResponse> handleApiExceptions(ApiException exception, HttpServletRequest request) {
+        ErrorResponse response = ApiResponse.error(
+            exception.getMessage(),
+            exception.getErrorCode(),
+            exception.getDetails(),
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
+
+        HttpHeaders headers = exception.getHeaders() != null ? exception.getHeaders() : new HttpHeaders();
+
+        if (exception.getStatusCode().is4xxClientError()) {
+            log.warn(
+                "ApiException[path: {}, statusCode: {}, errorCode: {}, errorDetails: {}]",
+                request.getRequestURI(),
+                exception.getStatusCode(),
+                exception.getErrorCode(),
+                exception.getDetails()
+            );
+        } else {
+            log.error(
+                "ApiException[path: {}, statusCode: {}, errorCode: {}, errorDetails: {}]",
+                request.getRequestURI(),
+                exception.getStatusCode(),
+                exception.getErrorCode(),
+                exception.getDetails(),
+                exception
+            );
+        }
+
+        return ResponseEntity.status(exception.getStatusCode()).headers(headers).body(response);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatusExceptions(ResponseStatusException exception, HttpServletRequest request) {
+        ErrorResponse response = ApiResponse.error(
+            exception.getMessage(),
+            "HTTP_EXCEPTION",
+            Map.of("detail", String.valueOf(exception.getReason())),
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
+
+        log.warn(
+            "ResponseStatusException[path: {}, statusCode: {}, reason: {}]",
+            request.getRequestURI(),
+            exception.getStatusCode(),
+            exception.getReason()
+        );
+
+        return ResponseEntity.status(exception.getStatusCode()).body(response);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleUnhandledExceptions(
+        Exception exception,
+        HttpServletRequest request
+    ) {
+        String errorMsg = (exception.getMessage() != null && !exception.getMessage().isBlank())
+            ? exception.getMessage()
+            : "An unexpected error occurred";
+        ErrorResponse response = ApiResponse.error(
+            errorMsg,
+            "INTERNAL_SERVER_ERROR",
+            null,
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
+
+        log.error("UnhandledException[path: {}]", request.getRequestURI(), exception);
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+    }
+
+    private boolean isDevelopment() {
+        return "development".equals(appSettings.env());
+    }
+
+    private String stackTraceOf(Throwable ex) {
+        StringWriter sw = new StringWriter();
+        ex.printStackTrace(new PrintWriter(sw));
+        return sw.toString();
+    }
+}
