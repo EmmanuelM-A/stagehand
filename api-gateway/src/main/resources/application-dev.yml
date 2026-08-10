@@ -29,7 +29,8 @@ app:
     env: development
 
   auth:
-    jwt-secret: change-in-production
+    access-token-secret: change-in-production
+    refresh-token-secret: change-in-production
     access-token-expiry-mins: 15
     refresh-token-expiry-days: 7
 
