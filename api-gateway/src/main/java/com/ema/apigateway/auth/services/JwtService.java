@@ -21,11 +21,13 @@ import java.util.UUID;
 @Service
 public class JwtService {
     private final AuthSettings authSettings;
-    private final SecretKey signingKey;
+    private final SecretKey accessTokenKey;
+    private final SecretKey refreshTokenKey;
 
     public JwtService(AuthSettings authSettings) {
         this.authSettings = authSettings;
-        this.signingKey = Keys.hmacShaKeyFor(authSettings.jwtSecret().getBytes(StandardCharsets.UTF_8));
+        this.accessTokenKey = Keys.hmacShaKeyFor(authSettings.accessTokenSecret().getBytes(StandardCharsets.UTF_8));
+        this.refreshTokenKey = Keys.hmacShaKeyFor(authSettings.refreshTokenSecret().getBytes(StandardCharsets.UTF_8));
     }
 
     public String generateAccessToken(JwtPayload payload) {
@@ -37,7 +39,18 @@ public class JwtService {
             .claim("role", payload.userRole().name())
             .issuedAt(Date.from(now))
             .expiration(Date.from(now.plus(authSettings.accessTokenExpiryMins(), ChronoUnit.MINUTES)))
-            .signWith(signingKey)
+            .signWith(accessTokenKey)
+            .compact();
+    }
+
+    public String generateRefreshToken(UUID userId) {
+        Instant now = Instant.now();
+
+        return Jwts.builder()
+            .subject(userId.toString())
+            .issuedAt(Date.from(now))
+            .expiration(Date.from(now.plus(authSettings.refreshTokenExpiryDays(), ChronoUnit.DAYS)))
+            .signWith(refreshTokenKey)
             .compact();
     }
 
@@ -54,7 +67,7 @@ public class JwtService {
     private Claims extractClaims(String jwtToken) {
         try {
             return Jwts.parser()
-                .verifyWith(signingKey)
+                .verifyWith(accessTokenKey)
                 .build()
                 .parseSignedClaims(jwtToken)
                 .getPayload();
