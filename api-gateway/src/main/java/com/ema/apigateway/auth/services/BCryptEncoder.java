@@ -14,4 +14,8 @@ public class BCryptEncoder implements PasswordEncoder {
     public String encode(String password) {
         return encoder.encode(password);
     }
+
+    public boolean compare(String savedPassword, String providedPassword) {
+        return encoder.matches(providedPassword, savedPassword);
+    }
 }
