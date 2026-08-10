@@ -28,3 +28,8 @@ app:
   core:
     env: development
 
+  auth:
+    jwt-secret: change-in-production
+    access-token-expiry-mins: 15
+    refresh-token-expiry-days: 7
+
