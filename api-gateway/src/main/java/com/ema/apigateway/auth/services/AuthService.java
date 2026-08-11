@@ -60,7 +60,7 @@ public class AuthService {
 
         User savedUser = userRepository.save(userData);
 
-        log.debug("Registration successful for the user: {}", savedUser.getEmail());
+        log.debug("Registration successful for the user '{}'", savedUser.getEmail());
 
         return new ViewableUser(
             savedUser.getId(),
@@ -89,7 +89,7 @@ public class AuthService {
             );
         }
 
-        log.debug("Login credentials verified for the user: {}", dbUser.getEmail());
+        log.debug("Login credentials verified for the user '{}'", dbUser.getEmail());
 
         String accessToken = jwtService.generateAccessToken(
             new AccessTokenPayload(
@@ -102,8 +102,6 @@ public class AuthService {
         GeneratedToken generatedRefreshToken = jwtService.generateRefreshToken(dbUser.getId());
 
         String hashedRefreshToken = tokenService.hashToken(generatedRefreshToken.token());
-
-        log.debug("Generated access and refresh tokens for the user {}", dbUser.getEmail());
 
         refreshTokenRepository.save(
             new RefreshToken(
@@ -128,9 +126,32 @@ public class AuthService {
     }
 
     @Transactional
+    public void logout(String refreshToken) {
+        String tokenHash = tokenService.hashToken(refreshToken);
+
+        RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHash);
+
+        if(storedToken == null) {
+            log.debug("Logout called with unknown refresh token; treating as already logged out");
+            return;
+        }
+
+        if(storedToken.isRevoked()) {
+            log.debug("Logout called with already-revoked token for the user '{}'", storedToken.getUserId());
+            return;
+        }
+
+        refreshTokenRepository.revokeToken(storedToken.getId());
+
+        log.info("The user '{}' has logged out", storedToken.getUserId());
+    }
+
+    @Transactional
     public RefreshedTokens refreshAccessToken(String rawRefreshToken) {
         // Check if the refresh token provided (via cookies) is a jwt issued cookie
         UUID userId = jwtService.verifyRefreshToken(rawRefreshToken);
+
+        log.debug("Refresh token verified");
 
         String refreshTokenHash = tokenService.hashToken(rawRefreshToken);
 
@@ -153,6 +174,8 @@ public class AuthService {
             throw new UnauthorizedException("Refresh token has expired", "EXPIRED_REFRESH_TOKEN");
         }
 
+        log.debug("Refresh token validated");
+
         Optional<User> dbUser = userRepository.findById(storedToken.getUserId());
 
         if(dbUser.isEmpty()) {
@@ -170,6 +193,8 @@ public class AuthService {
         );
 
         GeneratedToken newGeneratedRefreshToken = jwtService.generateRefreshToken(dbUser.get().getId());
+
+        log.debug("New access and refresh tokens issued");
 
         return new RefreshedTokens(newAccessToken, newGeneratedRefreshToken.token());
     }
