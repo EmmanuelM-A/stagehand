@@ -1,5 +1,6 @@
 package com.ema.apigateway.auth.services;
 
+import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 public class BCryptEncoder implements PasswordEncoder {

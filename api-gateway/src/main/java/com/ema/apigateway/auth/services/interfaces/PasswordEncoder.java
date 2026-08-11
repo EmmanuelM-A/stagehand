@@ -1,4 +1,4 @@
-package com.ema.apigateway.auth.services;
+package com.ema.apigateway.auth.services.interfaces;
 
 public interface PasswordEncoder {
     public String encode(String password);
