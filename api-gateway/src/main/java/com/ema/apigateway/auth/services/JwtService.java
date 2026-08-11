@@ -3,7 +3,7 @@ package com.ema.apigateway.auth.services;
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
 import com.ema.apigateway.auth.domain.GeneratedToken;
 import com.ema.apigateway.auth.domain.UserRole;
-import com.ema.apigateway.config.AuthSettings;
+import com.ema.apigateway.config.settings.AuthSettings;
 import com.ema.apigateway.exceptions.UnprocessableEntityException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;

@@ -1,6 +1,6 @@
 package com.ema.apigateway.middlewares;
 
-import com.ema.apigateway.config.ApplicationSettings;
+import com.ema.apigateway.config.settings.ApplicationSettings;
 import com.ema.apigateway.exceptions.ApiException;
 import com.ema.apigateway.responses.ApiResponse;
 import com.ema.apigateway.responses.ErrorResponse;
