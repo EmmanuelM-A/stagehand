@@ -1,9 +1,9 @@
 package com.ema.apigateway.auth.domain;
 
-import java.time.Instant;
+import jakarta.validation.constraints.NotNull;
+
 import java.util.UUID;
 
 public record RefreshTokenPayload(
-    UUID userId,
-    Instant expiresAt
+    @NotNull UUID userId
 ) {}

@@ -1,10 +1,11 @@
 package com.ema.apigateway.auth.domain;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.util.UUID;
 
 public record AccessTokenPayload(
-    UUID userId,
-    UserRole userRole,
-    String email
-) {
-}
+    @NotNull UUID userId,
+    @NotNull UserRole userRole,
+    @NotNull String email
+) {}
