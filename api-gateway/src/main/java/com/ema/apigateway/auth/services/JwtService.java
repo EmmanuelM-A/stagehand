@@ -1,7 +1,7 @@
 package com.ema.apigateway.auth.services;
 
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
-import com.ema.apigateway.auth.domain.RefreshTokenPayload;
+import com.ema.apigateway.auth.domain.GeneratedToken;
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.config.AuthSettings;
 import com.ema.apigateway.exceptions.UnprocessableEntityException;
@@ -61,20 +61,22 @@ public class JwtService {
         );
     }
 
-    public String generateRefreshToken(RefreshTokenPayload payload) {
+    public GeneratedToken generateRefreshToken(UUID userId) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(authSettings.refreshTokenExpiryDays(), ChronoUnit.DAYS);
 
-        return Jwts.builder()
-            .subject(payload.userId().toString())
+        String refreshToken = Jwts.builder()
+            .subject(userId.toString())
             .claim("expires_at", expiresAt)
             .issuedAt(Date.from(now))
             .expiration(Date.from(expiresAt))
             .signWith(refreshTokenKey)
             .compact();
+
+        return new GeneratedToken(refreshToken, expiresAt);
     }
 
-    public RefreshTokenPayload verifyRefreshToken(String refreshToken) {
+    public UUID verifyRefreshToken(String refreshToken) {
         if(refreshToken == null || refreshToken.trim().isEmpty()) {
             throw new UnprocessableEntityException(
                 "Refresh token is required",
@@ -84,8 +86,7 @@ public class JwtService {
 
         Claims claims = extractClaims(refreshToken, refreshTokenKey);
 
-        return new RefreshTokenPayload(UUID.fromString(claims.getSubject())
-        );
+        return UUID.fromString(claims.getSubject());
     }
 
     private Claims extractClaims(String jwtToken, SecretKey key) {
