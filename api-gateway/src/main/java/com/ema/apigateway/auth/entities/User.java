@@ -31,11 +31,11 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    public User(String email, String passwordHash, UserRole role, Instant createdAt) {
+    public User(String email, String passwordHash, UserRole role) {
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
-        this.createdAt = createdAt;
+        this.createdAt = Instant.now();
     }
 
     @Override

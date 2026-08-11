@@ -36,6 +36,13 @@ public class RefreshToken {
 
     protected RefreshToken() {}
 
+    public RefreshToken(UUID userId, String tokenHash, Instant expiresAt) {
+        this.userId = userId;
+        this.tokenHash = tokenHash;
+        this.expiresAt = expiresAt;
+        this.revoked = false;
+    }
+
     @Override
     public String toString() {
         return "RefreshToken[userId:" + userId + ", expiresAt:" + expiresAt + ", revoked:" + revoked + "]";
