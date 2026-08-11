@@ -2,7 +2,6 @@ package com.ema.apigateway.auth.repositories;
 
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.auth.entities.User;
-import com.ema.apigateway.auth.repositories.interfaces.UserRepository;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

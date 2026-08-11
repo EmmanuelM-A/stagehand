@@ -8,7 +8,7 @@ import com.ema.apigateway.auth.dto.ViewableUser;
 import com.ema.apigateway.auth.entities.RefreshToken;
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.interfaces.RefreshTokenRepository;
-import com.ema.apigateway.auth.repositories.interfaces.UserRepository;
+import com.ema.apigateway.auth.repositories.UserRepository;
 import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
 import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.UnauthorizedException;
