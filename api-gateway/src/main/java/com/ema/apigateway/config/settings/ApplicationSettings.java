@@ -1,4 +1,4 @@
-package com.ema.apigateway.config;
+package com.ema.apigateway.config.settings;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

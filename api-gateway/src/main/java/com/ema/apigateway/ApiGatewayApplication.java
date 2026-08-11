@@ -1,7 +1,7 @@
 package com.ema.apigateway;
 
-import com.ema.apigateway.config.ApplicationSettings;
-import com.ema.apigateway.config.AuthSettings;
+import com.ema.apigateway.config.settings.ApplicationSettings;
+import com.ema.apigateway.config.settings.AuthSettings;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
