@@ -1,7 +1,6 @@
 package com.ema.apigateway.auth.services;
 
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
-import com.ema.apigateway.auth.domain.GeneratedRefreshToken;
 import com.ema.apigateway.auth.domain.RefreshTokenPayload;
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.config.AuthSettings;
@@ -46,7 +45,14 @@ public class JwtService {
     }
 
     public AccessTokenPayload verifyAccessToken(String accessToken) {
-        Claims claims = extractClaims(accessToken);
+        if(accessToken == null || accessToken.trim().isEmpty()) {
+            throw new UnprocessableEntityException(
+                "Access token is required",
+                "INVALID_ACCESS_TOKEN"
+            );
+        }
+
+        Claims claims = extractClaims(accessToken, accessTokenKey);
 
         return new AccessTokenPayload(
             UUID.fromString(claims.getSubject()),
@@ -55,34 +61,37 @@ public class JwtService {
         );
     }
 
-    public GeneratedRefreshToken generateRefreshToken(UUID userId) {
+    public String generateRefreshToken(RefreshTokenPayload payload) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(authSettings.refreshTokenExpiryDays(), ChronoUnit.DAYS);
 
-        String refreshToken = Jwts.builder()
-            .subject(userId.toString())
+        return Jwts.builder()
+            .subject(payload.userId().toString())
             .claim("expires_at", expiresAt)
             .issuedAt(Date.from(now))
             .expiration(Date.from(expiresAt))
             .signWith(refreshTokenKey)
             .compact();
-
-        return new GeneratedRefreshToken(refreshToken, expiresAt);
     }
 
     public RefreshTokenPayload verifyRefreshToken(String refreshToken) {
-        Claims claims = extractClaims(refreshToken);
+        if(refreshToken == null || refreshToken.trim().isEmpty()) {
+            throw new UnprocessableEntityException(
+                "Refresh token is required",
+                "INVALID_REFRESH_TOKEN"
+            );
+        }
 
-        return new RefreshTokenPayload(
-            UUID.fromString(claims.getSubject()),
-            claims.get("expires_at", Instant.class)
+        Claims claims = extractClaims(refreshToken, refreshTokenKey);
+
+        return new RefreshTokenPayload(UUID.fromString(claims.getSubject())
         );
     }
 
-    private Claims extractClaims(String jwtToken) {
+    private Claims extractClaims(String jwtToken, SecretKey key) {
         try {
             return Jwts.parser()
-                .verifyWith(accessTokenKey)
+                .verifyWith(key)
                 .build()
                 .parseSignedClaims(jwtToken)
                 .getPayload();
