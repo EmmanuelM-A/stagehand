@@ -6,6 +6,7 @@ import com.ema.apigateway.middlewares.AuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -19,7 +20,7 @@ public class AuthConfig {
     public AuthConfig(AuthenticationFilter authenticationFilter) {
         this.authenticationFilter = authenticationFilter;
         this.allowedAuthRoutes = new String[]{
-            "api/v1/auth/register", "api/v1/auth/login", "api/v1/auth/logout", "api/v1/auth/refresh"
+            "api/v1/auth/register", "api/v1/auth/login", "api/v1/auth/logout", "api/v1/auth/refresh-token"
         };
     }
 
@@ -31,7 +32,7 @@ public class AuthConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-            .csrf(csrf -> csrf.disable())
+            .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(
                 sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )

@@ -128,6 +128,11 @@ public class AuthService {
 
     @Transactional
     public void logout(String refreshToken) {
+        if(refreshToken.trim().isEmpty()) {
+            log.warn("Logout called with empty refresh token");
+            return;
+        }
+
         String tokenHash = tokenService.hashToken(refreshToken);
 
         RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHash);
