@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.dao.DataIntegrityViolationException;
 
-import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,7 +32,7 @@ class UserRepositoryTest {
 
     @Test
     void create_user_should_persist_and_assign_id() {
-        User u = new User("create@example.com", "hash1", UserRole.USER, Instant.now());
+        User u = new User("create@example.com", "hash1", UserRole.USER);
         User saved = userRepository.save(u);
         assertThat(saved.getId()).isNotNull();
         Optional<User> found = userRepository.findById(saved.getId());
@@ -43,7 +42,7 @@ class UserRepositoryTest {
 
     @Test
     void get_user_by_id_should_return_user() {
-        User u = new User("get@example.com", "hash2", UserRole.USER, Instant.now());
+        User u = new User("get@example.com", "hash2", UserRole.USER);
         User saved = userRepository.save(u);
         Optional<User> found = userRepository.findById(saved.getId());
         assertThat(found).isPresent();
@@ -52,7 +51,7 @@ class UserRepositoryTest {
 
     @Test
     void update_user_should_change_role_and_password_hash() {
-        User u = new User("update@example.com", "oldhash", UserRole.USER, Instant.now());
+        User u = new User("update@example.com", "oldhash", UserRole.USER);
         User saved = userRepository.save(u);
 
         saved.setPasswordHash("newhash");
@@ -66,7 +65,7 @@ class UserRepositoryTest {
 
     @Test
     void delete_user_should_remove_user() {
-        User u = new User("delete@example.com", "hash", UserRole.USER, Instant.now());
+        User u = new User("delete@example.com", "hash", UserRole.USER);
         User saved = userRepository.save(u);
         UUID id = saved.getId();
 
@@ -76,10 +75,10 @@ class UserRepositoryTest {
 
     @Test
     void create_user_with_duplicate_email_should_throw_data_integrity_violation() {
-        User a = new User("dup@example.com", "h1", UserRole.USER, Instant.now());
+        User a = new User("dup@example.com", "h1", UserRole.USER);
         userRepository.saveAndFlush(a);
 
-        User b = new User("dup@example.com", "h2", UserRole.USER, Instant.now());
+        User b = new User("dup@example.com", "h2", UserRole.USER);
         assertThrows(DataIntegrityViolationException.class, () -> userRepository.saveAndFlush(b));
     }
 
@@ -90,7 +89,7 @@ class UserRepositoryTest {
 
     @Test
     void save_null_email_should_throw_data_integrity_violation() {
-        User u = new User(null, "hash", UserRole.USER, Instant.now());
+        User u = new User(null, "hash", UserRole.USER);
         assertThrows(DataIntegrityViolationException.class, () -> userRepository.saveAndFlush(u));
     }
 }
