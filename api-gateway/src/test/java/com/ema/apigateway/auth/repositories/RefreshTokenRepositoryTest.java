@@ -1,7 +1,6 @@
 package com.ema.apigateway.auth.repositories;
 
 import com.ema.apigateway.auth.entities.RefreshToken;
-import com.ema.apigateway.auth.repositories.interfaces.RefreshTokenRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
