@@ -9,4 +9,5 @@ import java.util.UUID;
 public interface UserRepositoryCustom {
     Optional<User> findUserByEmail(@NotNull String email);
     Optional<User> findUserById(@NotNull UUID id);
+    User saveUser(User userData);
 }
