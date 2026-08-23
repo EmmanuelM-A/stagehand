@@ -133,6 +133,8 @@ Test failures print to the console, and full reports land in `target/surefire-re
 - `./mvnw test -Dtest=UserRepositoryTest#create_user_should_persist_and_assign_id` / `mvnw.cmd test -Dtest=UserRepositoryTest#create_user_should_persist_and_assign_id` - Run one test method.
 - `./mvnw -pl api-gateway test` / `mvnw.cmd -pl api-gateway test` - Run tests for one module.
 - `./mvnw -pl api-gateway -Dtest=UserRepositoryTest test` / `mvnw.cmd -pl api-gateway -Dtest=UserRepositoryTest test` - Run a specific module test.
+- `./mvnw test -pl api-gateway -Dtest="com/ema/apigateway/PACKAGE/**/*Test"` - Runs all test under the package and ITS SUBDIRECTORIES
+- `./mvnw test -pl api-gateway -Dtest="com/ema/apigateway/PACKAGE/*Test"` - Runs only the tests under the package
 
 ### Database
 
