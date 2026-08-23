@@ -73,7 +73,7 @@ public class JwtService {
             .signWith(refreshTokenKey)
             .compact();
 
-        return new GeneratedToken(refreshToken, expiresAt);
+        return new GeneratedToken(refreshToken, expiresAt); // DO NOT REMOVE expiresAt!! Needed elsewhere
     }
 
     public UUID verifyRefreshToken(String refreshToken) {
