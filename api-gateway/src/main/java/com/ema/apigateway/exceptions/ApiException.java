@@ -22,12 +22,23 @@ public class ApiException extends RuntimeException {
         @NotNull String errorCode,
         Map<String, Object> details,
         @NotNull HttpStatus status,
-        HttpHeaders headers
+        HttpHeaders headers,
+        Throwable cause
     ) {
-        super(message);
+        super(message, cause);
         this.errorCode = errorCode;
         this.details = details;
         this.statusCode = status;
         this.headers = headers;
+    }
+
+    public ApiException(
+        @NotNull String message,
+        @NotNull String errorCode,
+        Map<String, Object> details,
+        @NotNull HttpStatus status,
+        HttpHeaders headers
+    ) {
+        this(message, errorCode, details, status, headers, null);
     }
 }

@@ -29,4 +29,21 @@ public class DatabaseException extends ApiException {
     ) {
         super(message, errorCode, null, HttpStatus.INTERNAL_SERVER_ERROR, null);
     }
+
+    public DatabaseException(
+        String message,
+        String errorCode,
+        Map<String, Object> details,
+        Throwable cause
+    ) {
+        super(message, errorCode, details, HttpStatus.INTERNAL_SERVER_ERROR, null, cause);
+    }
+
+    public DatabaseException(
+        String message,
+        String errorCode,
+        Throwable cause
+    ) {
+        super(message, errorCode, null, HttpStatus.INTERNAL_SERVER_ERROR, null, cause);
+    }
 }
