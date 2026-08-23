@@ -10,12 +10,14 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
+@Transactional
 public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom {
     @PersistenceContext
     private EntityManager entityManager;
