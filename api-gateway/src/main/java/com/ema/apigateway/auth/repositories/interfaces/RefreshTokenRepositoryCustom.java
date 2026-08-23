@@ -2,10 +2,12 @@ package com.ema.apigateway.auth.repositories.interfaces;
 
 import com.ema.apigateway.auth.entities.RefreshToken;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface RefreshTokenRepositoryCustom {
-    RefreshToken findByTokenHash(String tokenHash);
+    Optional<RefreshToken> findByTokenHash(String tokenHash);
     void revokeAllTokensForUser(UUID userId);
     void revokeToken(UUID refreshTokenId);
+    RefreshToken saveRefreshToken(RefreshToken refreshTokenData);
 }
