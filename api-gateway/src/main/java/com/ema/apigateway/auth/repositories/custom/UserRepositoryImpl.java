@@ -21,9 +21,9 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
     @Override
     public Optional<User> findUserByEmail(String email) {
         try {
-            return Optional.of(entityManager.createQuery(
+            return entityManager.createQuery(
                 "SELECT user FROM User user WHERE user.email = :email", User.class
-            ).setParameter("email", email).getSingleResult());
+            ).setParameter("email", email).getResultList().stream().findFirst();
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a user by email",
