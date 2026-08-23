@@ -1,3 +1,110 @@
+# Stagehand
+
+## Maven Basics
+
+Maven runs phases in a fixed order. Asking for a later phase runs every phase before first.
+
+```
+validate → compile → test → package → verify → install
+```
+
+So `install` already includes `compile` and `test`. Running `mvnw clean compile test package install` wastes time, because `install` on its own does all of them.
+
+`clean` sits outside the chain. Deletes the `target/` folder, and nothing else.
+
+### What each phase gives you
+
+| Phase | Result |
+|---|---|
+| `compile` | `.class` files in `target/classes` |
+| `test` | Unit tests run against those classes |
+| `package` | A jar in `target/` |
+| `install` | Jar copied to your local `~/.m2` repository, so other modules see the change |
+
+## Which Command When
+
+**Day to day, while writing code**
+
+```bash
+./mvnw -pl api-gateway test
+```
+
+Compiles and runs tests for one module. Fastest loop.
+
+**After changing a shared module other modules depend on**
+
+```bash
+./mvnw clean install -DskipTests
+```
+
+Downstream modules read the shared module from `~/.m2`, not from your source folder. Skipping the install step leaves them building against the old version.
+
+**Before pushing**
+
+```bash
+./mvnw clean install
+```
+
+Full build with tests, same as CI runs.
+
+**Running the app**
+
+```bash
+docker compose up -d postgres redis rabbitmq minio
+./mvnw -pl api-gateway spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Start the services first. Spring fails at startup with connection errors when Postgres is not up yet.
+
+## When to Clean
+
+Skip `clean` most of the time. Maven only recompiles changed files, so leaving `target/` alone saves a lot of waiting.
+
+Add `clean` when:
+
+- You renamed or deleted a class, and stale `.class` files linger in `target/classes`
+- You edited `pom.xml` dependencies or versions
+- You changed anything under `src/main/resources`, and old config keeps loading
+- The error message points at a file path inside `target/` for no clear reason
+- The build behaves in a way the source code does not explain
+
+## Useful Flags
+
+| Flag | Effect |
+|---|---|
+| `-DskipTests` | Compiles tests, skips running them |
+| `-Dmaven.test.skip=true` | Skips compiling tests too, slightly faster, hides compile errors in test code |
+| `-pl api-gateway` | Build one module |
+| `-pl api-gateway -am` | Build one module plus the modules depends on |
+| `-o` | Offline, no dependency downloads |
+| `-T 1C` | Parallel build, one thread per CPU core |
+| `-q` | Quiet, errors and test failures only |
+| `-X` | Full debug output, use when a build failure makes no sense |
+
+## Tips
+
+Use `mvnw`, never a system-installed `mvn`. The wrapper pins the Maven version so every machine builds the same way. On Windows use `mvnw.cmd`, on macOS and Linux use `./mvnw`.
+
+Run `-DskipTests` freely during development, but never as the last build before a push.
+
+`spring-boot:run` reads compiled classes from `target/classes`. IntelliJ compiles on save into the same folder, so both stay in sync.
+
+A first build downloads the full dependency tree and takes several minutes. Later builds pull from the local cache and finish in seconds.
+
+Speed up a slow full build with parallel mode:
+
+```bash
+./mvnw -T 1C clean install
+```
+
+When one test fails and hides the rest, run the failing class alone:
+
+```bash
+./mvnw -pl api-gateway test -Dtest=UserRepositoryTest
+```
+
+Test failures print to the console, and full reports land in `target/surefire-reports/`.
+
 ## Useful Commands
 
 ### Clean install
@@ -32,3 +139,21 @@
 - `docker compose up -d postgres` - Start only the database for local testing.
 - `docker compose down -v` - Reset the database by removing the Postgres volume.
 - `./mvnw -pl api-gateway test` / `mvnw.cmd -pl api-gateway test` - Run repository tests against the test database setup.
+
+## Common Problems
+
+**Changes to a shared module have no effect**
+
+Run `./mvnw clean install -DskipTests` at the root. Downstream modules read the installed jar.
+
+**Tests fail on connection errors**
+
+Postgres is down. Run `docker compose up -d postgres` and retry.
+
+**Build fails after a git pull**
+
+Dependencies changed. Run `./mvnw clean install`.
+
+**Old behaviour persists after an edit**
+
+Stale output in `target/`. Add `clean`.
