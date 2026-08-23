@@ -4,8 +4,16 @@ spring:
     username: stagehand
     password: stagehand
   jpa:
+    properties:
+      Jakarta:
+        persistence:
+          schema-generation:
+            scripts:
+              action: create
+              create-target: target/schema.sql
     hibernate:
       ddl-auto: validate
+    open-in-view: false
   rabbitmq:
     host: localhost
     port: 5672
@@ -23,6 +31,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+
+logging:
+  level:
+    com.ema.apigateway.middlewares: debug
 
 app:
   core:
