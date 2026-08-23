@@ -11,6 +11,7 @@ import com.ema.apigateway.auth.repositories.RefreshTokenRepository;
 import com.ema.apigateway.auth.repositories.UserRepository;
 import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
 import com.ema.apigateway.exceptions.BadRequestException;
+import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.UnauthorizedException;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -94,25 +95,7 @@ public class AuthService {
 
         log.debug("Login credentials verified for the user '{}'", dbUser.getEmail());
 
-        String accessToken = jwtService.generateAccessToken(
-            new AccessTokenPayload(
-                dbUser.getId(),
-                dbUser.getRole(),
-                dbUser.getEmail()
-            )
-        );
-
-        GeneratedToken generatedRefreshToken = jwtService.generateRefreshToken(dbUser.getId());
-
-        String hashedRefreshToken = tokenService.hashToken(generatedRefreshToken.token());
-
-        refreshTokenRepository.saveRefreshToken(
-            new RefreshToken(
-                dbUser.getId(),
-                hashedRefreshToken,
-                generatedRefreshToken.expiresAt()
-            )
-        );
+        RefreshedTokens tokens = generateNewTokens(dbUser);
 
         log.debug("Login successful for the user '{}'", dbUser.getEmail());
 
@@ -123,8 +106,8 @@ public class AuthService {
                 dbUser.getRole(),
                 dbUser.getCreatedAt()
             ),
-            accessToken,
-            generatedRefreshToken.token()
+            tokens.accessToken(),
+            tokens.refreshToken()
         );
     }
 
@@ -188,26 +171,60 @@ public class AuthService {
 
         log.debug("Refresh token validated");
 
-        Optional<User> dbUser = userRepository.findUserById(storedToken.getUserId());
+        Optional<User> userFound = userRepository.findUserById(storedToken.getUserId());
 
-        if(dbUser.isEmpty()) {
+        if(userFound.isEmpty()) {
             throw new UnauthorizedException("User with the provided token cannot be found", "USER_NOT_FOUND");
         }
 
-        refreshTokenRepository.revokeToken(storedToken.getId());
+        User dbUser = userFound.get();
 
-        String newAccessToken = jwtService.generateAccessToken(
-            new AccessTokenPayload(
-                dbUser.get().getId(),
-                dbUser.get().getRole(),
-                dbUser.get().getEmail()
-            )
-        );
+        try {
+            refreshTokenRepository.revokeToken(storedToken.getId());
+        } catch (ConflictException e) {
+            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId());
+            throw new UnauthorizedException("Refresh token was already revoked", "REFRESH_TOKEN_REVOKED");
+        }
 
-        GeneratedToken newGeneratedRefreshToken = jwtService.generateRefreshToken(dbUser.get().getId());
+        RefreshedTokens refreshedTokens = generateNewTokens(dbUser);
 
         log.debug("New access and refresh tokens issued");
 
-        return new RefreshedTokens(newAccessToken, newGeneratedRefreshToken.token());
+        return refreshedTokens;
+    }
+
+    /**
+     * Helper method to create access and refresh tokens as well as persist the refresh token to the database.
+     *
+     * @param dbUser The user for whom to generate tokens for.
+     *
+     * @return A RefreshedTokens object containing the new access and refresh tokens.
+     */
+    private RefreshedTokens generateNewTokens(User dbUser) {
+        String accessToken = jwtService.generateAccessToken(
+            new AccessTokenPayload(
+                dbUser.getId(),
+                dbUser.getRole(),
+                dbUser.getEmail()
+            )
+        );
+
+        log.debug("Access token generated for the user '{}'", dbUser.getEmail());
+
+        GeneratedToken generatedRefreshToken = jwtService.generateRefreshToken(dbUser.getId());
+
+        String hashedRefreshToken = tokenService.hashToken(generatedRefreshToken.token());
+
+        refreshTokenRepository.saveRefreshToken(
+            new RefreshToken(
+                dbUser.getId(),
+                hashedRefreshToken,
+                generatedRefreshToken.expiresAt()
+            )
+        );
+
+        log.debug("Refresh token generated and persisted for the user '{}'", dbUser.getEmail());
+
+        return new RefreshedTokens(accessToken, generatedRefreshToken.token());
     }
 }
