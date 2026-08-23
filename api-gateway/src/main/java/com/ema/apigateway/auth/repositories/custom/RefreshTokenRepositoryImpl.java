@@ -9,11 +9,13 @@ import com.ema.apigateway.exceptions.NotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.stereotype.Repository;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+@Repository
 public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom {
     @PersistenceContext
     private EntityManager entityManager;
@@ -21,11 +23,11 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
     @Override
     public Optional<RefreshToken> findByTokenHash(String tokenHash) {
         try {
-            return Optional.of(entityManager.createQuery(
+            return entityManager.createQuery(
                 "SELECT refreshToken FROM RefreshToken refreshToken " +
-                        "WHERE refreshToken.tokenHash = :tokenHash",
+                    "WHERE refreshToken.tokenHash = :tokenHash",
                 RefreshToken.class
-            ).setParameter("tokenHash", tokenHash).getSingleResult());
+            ).setParameter("tokenHash", tokenHash).getResultList().stream().findFirst();
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a refresh token by its hash",
@@ -38,12 +40,11 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
     @Override
     public void revokeAllTokensForUser(UUID userId) {
         try {
+            entityManager.flush();
             entityManager.createQuery(
                 "UPDATE RefreshToken token SET token.revoked = true " +
                     "WHERE token.userId = :userId AND token.revoked = false"
             ).setParameter("userId", userId).executeUpdate();
-
-            entityManager.clear();
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst revoking tokens for the user",
@@ -62,14 +63,19 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
                     "WHERE token.id = :id AND token.revoked = false"
             ).setParameter("id", refreshTokenId).executeUpdate();
 
-            entityManager.clear();
-
-            if (updated == 0) {
-                throw new NotFoundException(
-                    "Refresh token not found or already revoked",
-                    "TOKEN_NOT_FOUND"
-                );
+            if (updated == 1) {
+                return;
             }
+
+            Long existing = entityManager.createQuery(
+                "SELECT count(token) FROM RefreshToken token WHERE token.id = :id", Long.class
+            ).setParameter("id", refreshTokenId).getSingleResult();
+
+            if (existing == 0) {
+                throw new NotFoundException("Refresh token not found", "TOKEN_NOT_FOUND");
+            }
+
+            throw new ConflictException("Refresh token was already revoked", "TOKEN_ALREADY_REVOKED");
         } catch (ApiException e) {
             throw e;
         } catch (Exception e) {
