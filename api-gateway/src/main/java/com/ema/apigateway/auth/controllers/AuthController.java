@@ -55,6 +55,8 @@ public class AuthController {
             )
         );
 
+        // TODO: Check if I should even return the refresh token since I am already setting it in the cookie
+
         return ApiResponse.success("Login successful", loginResponse);
     }
 
@@ -81,7 +83,7 @@ public class AuthController {
 
     @PostMapping("/refresh-token")
     public SuccessResponse<RefreshedTokens> refreshToken(
-        @CookieValue("refresh_token") String refreshToken,
+        @CookieValue("stagehand_refresh_token") String refreshToken,
         HttpServletResponse response
     ) {
         RefreshedTokens refreshedTokens = authService.refreshAccessToken(refreshToken);
