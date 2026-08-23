@@ -15,13 +15,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class AuthConfig {
 
     private final AuthenticationFilter authenticationFilter;
-    private final String[] allowedAuthRoutes;
 
     public AuthConfig(AuthenticationFilter authenticationFilter) {
         this.authenticationFilter = authenticationFilter;
-        this.allowedAuthRoutes = new String[]{
-            "api/v1/auth/register", "api/v1/auth/login", "api/v1/auth/logout", "api/v1/auth/refresh-token"
-        };
     }
 
     @Bean
@@ -37,7 +33,12 @@ public class AuthConfig {
                 sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(allowedAuthRoutes).permitAll()
+                .requestMatchers(
+                    "/api/v1/auth/register",
+                    "/api/v1/auth/login",
+                    "/api/v1/auth/logout",
+                    "/api/v1/auth/refresh-token"
+                ).permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )

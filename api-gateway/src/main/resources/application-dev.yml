@@ -29,8 +29,8 @@ app:
     env: development
 
   auth:
-    access-token-secret: change-in-production
-    refresh-token-secret: change-in-production
+    access-token-secret: PbvgT/Vn6fEF642Bk4Ol/+dEo64icNhHTh5SEdicrl0=
+    refresh-token-secret: FXJ8T/4rGFbuBSr+PoV81W1Bv9233KqrdX8Fgt3GxgQ=
     access-token-expiry-mins: 15
     refresh-token-expiry-days: 7
 
