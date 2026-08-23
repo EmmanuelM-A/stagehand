@@ -2,20 +2,45 @@ package com.ema.apigateway.auth.repositories.custom;
 
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.interfaces.UserRepositoryCustom;
+import com.ema.apigateway.exceptions.DatabaseException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public class UserRepositoryImpl implements UserRepositoryCustom {
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @Override
-    public User findUserByEmail(String email) {
-        return null;
+    public Optional<User> findUserByEmail(String email) {
+        try {
+            return entityManager.createQuery(
+                "SELECT user FROM User user WHERE user.email = :email", User.class
+            ).setParameter("email", email).getResultList().stream().findFirst();
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst retrieving a user by email",
+                "DATABASE_ERROR",
+                e
+            );
+        }
     }
 
     @Override
-    public User findUserById(UUID id) {
-        return null;
+    public Optional<User> findUserById(UUID id) {
+        try {
+            return Optional.ofNullable(entityManager.find(User.class, id));
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst retrieving a user by ID",
+                "DATABASE_ERROR",
+                e
+            );
+        }
     }
 }
