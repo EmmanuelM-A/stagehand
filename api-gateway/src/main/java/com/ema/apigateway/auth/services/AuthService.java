@@ -44,7 +44,7 @@ public class AuthService {
     }
 
     public ViewableUser register(RegisterRequest request) {
-        boolean isEmailTaken = userRepository.findUserByEmail(request.email()) != null;
+        boolean isEmailTaken = userRepository.findUserByEmail(request.email()).isPresent();
 
         if(isEmailTaken) {
             throw new BadRequestException(
@@ -59,7 +59,7 @@ public class AuthService {
 
         User userData = new User(request.email(), passwordHash, UserRole.USER);
 
-        User savedUser = userRepository.save(userData);
+        User savedUser = userRepository.saveUser(userData);
 
         log.debug("Registration successful for the user '{}'", savedUser.getEmail());
 
@@ -72,14 +72,16 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest request) {
-        User dbUser = userRepository.findUserByEmail(request.email());
+        Optional<User> userFound = userRepository.findUserByEmail(request.email());
 
-        if(dbUser == null) {
+        if(userFound.isEmpty()) {
             throw new UnauthorizedException(
                 "The email or password provided is incorrect",
                 "INVALID_CREDENTIALS"
             );
         }
+
+        User dbUser = userFound.get();
 
         boolean matches = passwordEncoder.matches(request.password(), dbUser.getPasswordHash());
 
@@ -104,7 +106,7 @@ public class AuthService {
 
         String hashedRefreshToken = tokenService.hashToken(generatedRefreshToken.token());
 
-        refreshTokenRepository.save(
+        refreshTokenRepository.saveRefreshToken(
             new RefreshToken(
                 dbUser.getId(),
                 hashedRefreshToken,
@@ -130,17 +132,19 @@ public class AuthService {
     public void logout(String refreshToken) {
         if(refreshToken.trim().isEmpty()) {
             log.warn("Logout called with empty refresh token");
-            return;
+            return; // TODO: Should this be a return or a thrown exception
         }
 
         String tokenHash = tokenService.hashToken(refreshToken);
 
-        RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHash);
+        Optional<RefreshToken> tokenFound = refreshTokenRepository.findByTokenHash(tokenHash);
 
-        if(storedToken == null) {
+        if(tokenFound.isEmpty()) {
             log.debug("Logout called with unknown refresh token; treating as already logged out");
             return;
         }
+
+        RefreshToken storedToken = tokenFound.get();
 
         if(storedToken.isRevoked()) {
             log.debug("Logout called with already-revoked token for the user '{}'", storedToken.getUserId());
@@ -161,11 +165,13 @@ public class AuthService {
 
         String refreshTokenHash = tokenService.hashToken(rawRefreshToken);
 
-        RefreshToken storedToken = refreshTokenRepository.findByTokenHash(refreshTokenHash);
+        Optional<RefreshToken> tokenFound = refreshTokenRepository.findByTokenHash(refreshTokenHash);
 
-        if(storedToken == null) {
+        if(tokenFound.isEmpty()) {
             throw new UnauthorizedException("Provided refresh token is invalid", "INVALID_REFRESH_TOKEN");
         }
+
+        RefreshToken storedToken = tokenFound.get();
 
         if(!storedToken.getUserId().equals(userId)) {
             throw new UnauthorizedException("Refresh token does not belong to the provided user", "INVALID_REFRESH_TOKEN");
@@ -173,7 +179,7 @@ public class AuthService {
 
         if(storedToken.isRevoked()) {
             refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId());
-            throw new UnauthorizedException("Refresh token has been revoked", "REFRESH_TOKEN_REVOKED");
+            throw new UnauthorizedException("Refresh token was already revoked", "REFRESH_TOKEN_REVOKED");
         }
 
         if(storedToken.getExpiresAt().isBefore(Instant.now())) {
@@ -182,7 +188,7 @@ public class AuthService {
 
         log.debug("Refresh token validated");
 
-        Optional<User> dbUser = userRepository.findById(storedToken.getUserId());
+        Optional<User> dbUser = userRepository.findUserById(storedToken.getUserId());
 
         if(dbUser.isEmpty()) {
             throw new UnauthorizedException("User with the provided token cannot be found", "USER_NOT_FOUND");
