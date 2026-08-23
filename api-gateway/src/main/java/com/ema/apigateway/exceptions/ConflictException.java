@@ -29,4 +29,21 @@ public class ConflictException extends ApiException {
     ) {
         super(message, errorCode, null, HttpStatus.CONFLICT, null);
     }
+
+    public ConflictException(
+        String message,
+        String errorCode,
+        Map<String, Object> details,
+        Throwable cause
+    ) {
+        super(message, errorCode, details, HttpStatus.CONFLICT, null, cause);
+    }
+
+    public ConflictException(
+        String message,
+        String errorCode,
+        Throwable cause
+    ) {
+        super(message, errorCode, null, HttpStatus.CONFLICT, null, cause);
+    }
 }
