@@ -43,7 +43,8 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(),
                 exception.getStatusCode(),
                 exception.getErrorCode(),
-                exception.getDetails()
+                exception.getDetails(),
+                exception
             );
         } else {
             log.error(
