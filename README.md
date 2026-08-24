@@ -159,3 +159,77 @@ Dependencies changed. Run `./mvnw clean install`.
 **Old behaviour persists after an edit**
 
 Stale output in `target/`. Add `clean`.
+
+## Reading Spring Boot Errors
+
+### 1. Read the first line
+
+The exception type and message usually contain the whole answer.
+
+```
+Cannot serialize JWS Payload to JSON. Cause: Unable to serialize object of type
+DefaultClaims: Java 8 date/time type `java.time.Instant` not supported by default
+(through reference chain: DefaultClaims["expires_at"])
+```
+
+That names the failing type and the exact field. No stack needed.
+
+### 2. Jump to the last `Caused by`
+
+Spring wraps exceptions in layers. Only the deepest one is real.
+
+```
+UnsatisfiedDependencyException: Error creating bean 'authenticationFilter'
+Caused by: BeanCreationException: ... bean 'jwtService'
+Caused by: BeanInstantiationException: Constructor threw exception
+Caused by: NullPointerException: AuthSettings.accessTokenSecret() is null   ← the bug
+```
+
+Everything above the last one describes the blast radius, not the cause.
+
+### 3. Find your first frame
+
+Scan down the `at` lines until you see your own package.
+
+```
+at io.jsonwebtoken.impl.io.NamedSerializer.doSerialize      ← library
+at io.jsonwebtoken.impl.DefaultJwtBuilder.compact           ← library
+at com.ema.apigateway.auth.services.JwtService:74           ← YOU. Start here.
+at com.ema.apigateway.auth.services.AuthService.login       ← how you got there
+```
+
+Open that file at that line number.
+
+### 4. No frame of yours? It's config, not code
+
+Missing table, unsupported database, missing bean. Look at your yml, pom, or migrations instead.
+
+## Ignore These Frames
+
+| Pattern | What it is |
+|---|---|
+| `jdk.internal.reflect.*`, `Method.invoke` | Reflection plumbing |
+| `$$SpringCGLIB$$`, `org.springframework.aop.*` | Proxy interception |
+| `ReflectiveMethodInvocation.proceed` (repeating) | Interceptor chain |
+| `org.apache.catalina.*`, `org.apache.coyote.*` | Tomcat receiving the request |
+| `... 112 common frames omitted` | Same as the frames above |
+
+Your bug is never in these.
+
+## Two Things Worth Knowing
+
+**Startup failures cascade.** One broken bean fails every bean that depends on it. Fifty errors usually means one problem.
+
+**A new error is progress.** Each fix exposes the next failure down the path. Expect the error to change rather than disappear.
+
+## Real Examples
+
+| Error | First line said | Fix location |
+|---|---|---|
+| `missing table [file_metadata]` | Schema does not match entities | Flyway migration |
+| `Unsupported Database: PostgreSQL 16.11` | Flyway lacks a dialect | pom.xml |
+| `pattern must start with a /` | Bad request matcher | AuthConfig line 40 |
+| `No EntityManager with actual transaction` | Missing transaction | Service method |
+| `Instant not supported by default` | Bad JWT claim type | JwtService line 74 |
+
+Every one was solvable from the first line plus one line number.
