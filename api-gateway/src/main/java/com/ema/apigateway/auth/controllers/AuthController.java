@@ -2,10 +2,8 @@ package com.ema.apigateway.auth.controllers;
 
 import com.ema.apigateway.auth.domain.CookieConfig;
 import com.ema.apigateway.auth.domain.RefreshedTokens;
-import com.ema.apigateway.auth.dto.LoginRequest;
-import com.ema.apigateway.auth.dto.LoginResponse;
-import com.ema.apigateway.auth.dto.RegisterRequest;
-import com.ema.apigateway.auth.dto.ViewableUser;
+import com.ema.apigateway.auth.domain.ResultOfLogin;
+import com.ema.apigateway.auth.dto.*;
 import com.ema.apigateway.auth.services.AuthService;
 import com.ema.apigateway.auth.services.CookieService;
 import com.ema.apigateway.config.settings.AuthSettings;
@@ -42,22 +40,23 @@ public class AuthController {
         @Valid @RequestBody LoginRequest request,
         HttpServletResponse response
     ) {
-        LoginResponse loginResponse = authService.login(request);
+        ResultOfLogin result = authService.login(request);
 
         cookieService.setCookie(
             "stagehand_refresh_token",
-            loginResponse.refreshToken(),
+            result.refreshToken(),
             response,
             CookieConfig.createHttpOnlySecureConfig(
-                "api/v1/auth",
+                "/api/v1/auth",
                 Duration.ofDays(authSettings.refreshTokenExpiryDays()),
                 "Strict"
             )
         );
 
-        // TODO: Check if I should even return the refresh token since I am already setting it in the cookie
-
-        return ApiResponse.success("Login successful", loginResponse);
+        return ApiResponse.success(
+            "Login successful",
+            new LoginResponse(result.user(), result.accessToken())
+        );
     }
 
     @PostMapping("/logout")
@@ -72,7 +71,7 @@ public class AuthController {
             "stagehand_refresh_token",
             response,
             CookieConfig.createHttpOnlySecureConfig(
-                "api/v1/auth",
+                "/api/v1/auth",
                 Duration.ofDays(authSettings.refreshTokenExpiryDays()),
                 "Strict"
             )
@@ -82,7 +81,7 @@ public class AuthController {
     }
 
     @PostMapping("/refresh-token")
-    public SuccessResponse<RefreshedTokens> refreshToken(
+    public SuccessResponse<RefreshTokenResponse> refreshToken(
         @CookieValue("stagehand_refresh_token") String refreshToken,
         HttpServletResponse response
     ) {
@@ -93,12 +92,15 @@ public class AuthController {
             refreshedTokens.refreshToken(),
             response,
             CookieConfig.createHttpOnlySecureConfig(
-                "api/v1/auth",
+                "/api/v1/auth",
                 Duration.ofDays(authSettings.refreshTokenExpiryDays()),
                 "Strict"
             )
         );
 
-        return ApiResponse.success("Tokens refreshed successfully", refreshedTokens);
+        return ApiResponse.success(
+            "Tokens refreshed successfully",
+            new RefreshTokenResponse(refreshedTokens.accessToken())
+        );
     }
 }

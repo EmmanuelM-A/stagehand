@@ -72,7 +72,7 @@ public class AuthService {
         );
     }
 
-    public LoginResponse login(LoginRequest request) {
+    public ResultOfLogin login(LoginRequest request) {
         Optional<User> userFound = userRepository.findUserByEmail(request.email());
 
         if(userFound.isEmpty()) {
@@ -99,7 +99,7 @@ public class AuthService {
 
         log.debug("Login successful for the user '{}'", dbUser.getEmail());
 
-        return new LoginResponse(
+        return new ResultOfLogin(
             new ViewableUser(
                 dbUser.getId(),
                 dbUser.getEmail(),
@@ -113,9 +113,9 @@ public class AuthService {
 
     @Transactional
     public void logout(String refreshToken) {
-        if(refreshToken.trim().isEmpty()) {
+        if(refreshToken == null || refreshToken.isBlank()) {
             log.warn("Logout called with empty refresh token");
-            return; // TODO: Should this be a return or a thrown exception
+            return;
         }
 
         String tokenHash = tokenService.hashToken(refreshToken);
