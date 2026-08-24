@@ -161,7 +161,7 @@ public class AuthService {
         }
 
         if(storedToken.isRevoked()) {
-            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId());
+            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId()); // NOTE: Runs in its own transaction
             throw new UnauthorizedException("Refresh token was already revoked", "REFRESH_TOKEN_REVOKED");
         }
 

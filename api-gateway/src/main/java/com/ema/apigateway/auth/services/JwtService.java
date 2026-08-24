@@ -66,8 +66,8 @@ public class JwtService {
         Instant expiresAt = now.plus(authSettings.refreshTokenExpiryDays(), ChronoUnit.DAYS);
 
         String refreshToken = Jwts.builder()
+            .id(UUID.randomUUID().toString())
             .subject(userId.toString())
-            .claim("expires_at", expiresAt)
             .issuedAt(Date.from(now))
             .expiration(Date.from(expiresAt))
             .signWith(refreshTokenKey)

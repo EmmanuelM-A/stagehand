@@ -10,6 +10,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
@@ -40,6 +41,7 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void revokeAllTokensForUser(UUID userId) {
         try {
             entityManager.flush();
