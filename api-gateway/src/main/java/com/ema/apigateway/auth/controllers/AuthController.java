@@ -81,7 +81,7 @@ public class AuthController {
     }
 
     @PostMapping("/refresh-token")
-    public SuccessResponse<RefreshTokenResponse> refreshToken(
+    public SuccessResponse<RefreshResponse> refreshToken(
         @CookieValue("stagehand_refresh_token") String refreshToken,
         HttpServletResponse response
     ) {
@@ -100,7 +100,7 @@ public class AuthController {
 
         return ApiResponse.success(
             "Tokens refreshed successfully",
-            new RefreshTokenResponse(refreshedTokens.accessToken())
+            new RefreshResponse(refreshedTokens.accessToken())
         );
     }
 }

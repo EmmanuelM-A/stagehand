@@ -1,5 +1,5 @@
 package com.ema.apigateway.auth.dto;
 
-public record RefreshTokenResponse(
+public record RefreshResponse(
     String accessToken
 ) {}
