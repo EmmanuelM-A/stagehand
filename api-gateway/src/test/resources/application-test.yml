@@ -19,9 +19,10 @@ spring:
 app:
   server:
     refresh-cookie-name: stagehand_refresh_token
-    auth-cookie-path: /api/v1/auth
 
   auth:
+    cookie-path: /api/v1/auth
+    same-site-policy: Strict
     access-token-secret: gJ0QdXOxKuXAjJS4G9o62bPrTk4XyG3AQLJMxLV/gLw=
     refresh-token-secret: qNBL3Eg8TtMLfBror5Z1rVZQq1GwzcnSpzdrRcM+hEM=
     access-token-expiry-mins: 15

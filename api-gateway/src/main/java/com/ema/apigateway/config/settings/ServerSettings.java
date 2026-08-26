@@ -4,6 +4,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app.server")
 public record ServerSettings(
-    String refreshCookieName,
-    String authCookiePath
+    String refreshCookieName
 ) {}
