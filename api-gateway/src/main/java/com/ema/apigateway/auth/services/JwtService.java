@@ -16,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -35,6 +34,7 @@ public class JwtService {
         Instant now = Instant.now();
 
         return Jwts.builder()
+            .id(UUID.randomUUID().toString())
             .subject(payload.userId().toString())
             .claim("email", payload.email())
             .claim("role", payload.userRole().name())
@@ -77,7 +77,7 @@ public class JwtService {
     }
 
     public UUID verifyRefreshToken(String refreshToken) {
-        if(refreshToken == null || refreshToken.trim().isEmpty()) {
+        if(refreshToken == null || refreshToken.isBlank()) {
             throw new UnprocessableEntityException(
                 "Refresh token is required",
                 "INVALID_REFRESH_TOKEN"
@@ -100,7 +100,7 @@ public class JwtService {
             throw new UnprocessableEntityException(
                 "Error occurred whilst verifying JWT token",
                 "JWT_VERIFICATION_FAILED",
-                Map.of("cause", exc)
+                exc
             );
         }
     }
