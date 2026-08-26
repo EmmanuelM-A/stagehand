@@ -13,14 +13,14 @@ import java.util.Map;
 @Getter
 public class ApiException extends RuntimeException {
     @NotNull private final String errorCode;
-    private final Map<String, Object> details;
+    private final Map<String, String> details;
     @NotNull private final HttpStatus statusCode;
     private final HttpHeaders headers;
 
     public ApiException(
         @NotNull String message,
         @NotNull String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         @NotNull HttpStatus status,
         HttpHeaders headers,
         Throwable cause
@@ -35,7 +35,7 @@ public class ApiException extends RuntimeException {
     public ApiException(
         @NotNull String message,
         @NotNull String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         @NotNull HttpStatus status,
         HttpHeaders headers
     ) {
