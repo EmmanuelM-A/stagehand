@@ -40,6 +40,10 @@ app:
   core:
     env: development
 
+  server:
+    refresh-cookie-name: stagehand_refresh_token
+    auth-cookie-path: /api/v1/auth
+
   auth:
     access-token-secret: PbvgT/Vn6fEF642Bk4Ol/+dEo64icNhHTh5SEdicrl0=
     refresh-token-secret: FXJ8T/4rGFbuBSr+PoV81W1Bv9233KqrdX8Fgt3GxgQ=
