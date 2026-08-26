@@ -9,7 +9,7 @@ public class ForbiddenException extends ApiException {
     public ForbiddenException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         HttpHeaders headers
     ) {
         super(message, errorCode, details, HttpStatus.FORBIDDEN, headers);
@@ -18,7 +18,7 @@ public class ForbiddenException extends ApiException {
     public ForbiddenException(
         String message,
         String errorCode,
-        Map<String, Object> details
+        Map<String, String> details
     ) {
         super(message, errorCode, details, HttpStatus.FORBIDDEN, null);
     }
@@ -28,5 +28,22 @@ public class ForbiddenException extends ApiException {
         String errorCode
     ) {
         super(message, errorCode, null, HttpStatus.FORBIDDEN, null);
+    }
+
+    public ForbiddenException(
+        String message,
+        String errorCode,
+        Map<String, String> details,
+        Throwable cause
+    ) {
+        super(message, errorCode, details, HttpStatus.FORBIDDEN, null, cause);
+    }
+
+    public ForbiddenException(
+        String message,
+        String errorCode,
+        Throwable cause
+    ) {
+        super(message, errorCode, null, HttpStatus.FORBIDDEN, null, cause);
     }
 }

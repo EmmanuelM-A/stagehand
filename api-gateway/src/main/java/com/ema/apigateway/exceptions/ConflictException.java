@@ -9,7 +9,7 @@ public class ConflictException extends ApiException {
     public ConflictException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         HttpHeaders headers
     ) {
         super(message, errorCode, details, HttpStatus.CONFLICT, headers);
@@ -18,7 +18,7 @@ public class ConflictException extends ApiException {
     public ConflictException(
         String message,
         String errorCode,
-        Map<String, Object> details
+        Map<String, String> details
     ) {
         super(message, errorCode, details, HttpStatus.CONFLICT, null);
     }
@@ -33,7 +33,7 @@ public class ConflictException extends ApiException {
     public ConflictException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         Throwable cause
     ) {
         super(message, errorCode, details, HttpStatus.CONFLICT, null, cause);

@@ -9,7 +9,7 @@ public class BadRequestException extends ApiException {
     public BadRequestException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         HttpHeaders headers
     ) {
         super(message, errorCode, details, HttpStatus.BAD_REQUEST, headers);
@@ -18,7 +18,7 @@ public class BadRequestException extends ApiException {
     public BadRequestException(
         String message,
         String errorCode,
-        Map<String, Object> details
+        Map<String, String> details
     ) {
         super(message, errorCode, details, HttpStatus.BAD_REQUEST, null);
     }
@@ -28,5 +28,22 @@ public class BadRequestException extends ApiException {
         String errorCode
     ) {
         super(message, errorCode, null, HttpStatus.BAD_REQUEST, null);
+    }
+
+    public BadRequestException(
+        String message,
+        String errorCode,
+        Map<String, String> details,
+        Throwable cause
+    ) {
+        super(message, errorCode, details, HttpStatus.BAD_REQUEST, null, cause);
+    }
+
+    public BadRequestException(
+        String message,
+        String errorCode,
+        Throwable cause
+    ) {
+        super(message, errorCode, null, HttpStatus.BAD_REQUEST, null, cause);
     }
 }

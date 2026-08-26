@@ -9,7 +9,7 @@ public class UnauthorizedException extends ApiException {
     public UnauthorizedException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         HttpHeaders headers
     ) {
         super(message, errorCode, details, HttpStatus.UNAUTHORIZED, headers);
@@ -18,7 +18,7 @@ public class UnauthorizedException extends ApiException {
     public UnauthorizedException(
         String message,
         String errorCode,
-        Map<String, Object> details
+        Map<String, String> details
     ) {
         super(message, errorCode, details, HttpStatus.UNAUTHORIZED, null);
     }
@@ -28,5 +28,22 @@ public class UnauthorizedException extends ApiException {
         String errorCode
     ) {
         super(message, errorCode, null, HttpStatus.UNAUTHORIZED, null);
+    }
+
+    public UnauthorizedException(
+        String message,
+        String errorCode,
+        Map<String, String> details,
+        Throwable cause
+    ) {
+        super(message, errorCode, details, HttpStatus.UNAUTHORIZED, null, cause);
+    }
+
+    public UnauthorizedException(
+        String message,
+        String errorCode,
+        Throwable cause
+    ) {
+        super(message, errorCode, null, HttpStatus.UNAUTHORIZED, null, cause);
     }
 }

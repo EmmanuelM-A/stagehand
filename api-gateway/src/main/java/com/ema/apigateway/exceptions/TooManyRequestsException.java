@@ -9,7 +9,7 @@ public class TooManyRequestsException extends ApiException {
     public TooManyRequestsException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         HttpHeaders headers
     ) {
         super(message, errorCode, details, HttpStatus.TOO_MANY_REQUESTS, headers);
@@ -18,7 +18,7 @@ public class TooManyRequestsException extends ApiException {
     public TooManyRequestsException(
         String message,
         String errorCode,
-        Map<String, Object> details
+        Map<String, String> details
     ) {
         super(message, errorCode, details, HttpStatus.TOO_MANY_REQUESTS, null);
     }
@@ -28,5 +28,22 @@ public class TooManyRequestsException extends ApiException {
         String errorCode
     ) {
         super(message, errorCode, null, HttpStatus.TOO_MANY_REQUESTS, null);
+    }
+
+    public TooManyRequestsException(
+        String message,
+        String errorCode,
+        Map<String, String> details,
+        Throwable cause
+    ) {
+        super(message, errorCode, details, HttpStatus.TOO_MANY_REQUESTS, null, cause);
+    }
+
+    public TooManyRequestsException(
+        String message,
+        String errorCode,
+        Throwable cause
+    ) {
+        super(message, errorCode, null, HttpStatus.TOO_MANY_REQUESTS, null, cause);
     }
 }

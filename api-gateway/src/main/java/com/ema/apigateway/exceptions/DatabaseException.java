@@ -9,7 +9,7 @@ public class DatabaseException extends ApiException {
     public DatabaseException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         HttpHeaders headers
     ) {
         super(message, errorCode, details, HttpStatus.INTERNAL_SERVER_ERROR, headers);
@@ -18,7 +18,7 @@ public class DatabaseException extends ApiException {
     public DatabaseException(
         String message,
         String errorCode,
-        Map<String, Object> details
+        Map<String, String> details
     ) {
         super(message, errorCode, details, HttpStatus.INTERNAL_SERVER_ERROR, null);
     }
@@ -33,7 +33,7 @@ public class DatabaseException extends ApiException {
     public DatabaseException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         Throwable cause
     ) {
         super(message, errorCode, details, HttpStatus.INTERNAL_SERVER_ERROR, null, cause);

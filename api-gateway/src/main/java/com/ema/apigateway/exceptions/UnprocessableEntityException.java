@@ -9,7 +9,7 @@ public class UnprocessableEntityException extends ApiException {
     public UnprocessableEntityException(
         String message,
         String errorCode,
-        Map<String, Object> details,
+        Map<String, String> details,
         HttpHeaders headers
     ) {
         super(message, errorCode, details, HttpStatus.UNPROCESSABLE_CONTENT, headers);
@@ -18,7 +18,7 @@ public class UnprocessableEntityException extends ApiException {
     public UnprocessableEntityException(
         String message,
         String errorCode,
-        Map<String, Object> details
+        Map<String, String> details
     ) {
         super(message, errorCode, details, HttpStatus.UNPROCESSABLE_CONTENT, null);
     }
@@ -28,5 +28,22 @@ public class UnprocessableEntityException extends ApiException {
         String errorCode
     ) {
         super(message, errorCode, null, HttpStatus.UNPROCESSABLE_CONTENT, null);
+    }
+
+    public UnprocessableEntityException(
+        String message,
+        String errorCode,
+        Map<String, String> details,
+        Throwable cause
+    ) {
+        super(message, errorCode, details, HttpStatus.UNPROCESSABLE_CONTENT, null, cause);
+    }
+
+    public UnprocessableEntityException(
+        String message,
+        String errorCode,
+        Throwable cause
+    ) {
+        super(message, errorCode, null, HttpStatus.UNPROCESSABLE_CONTENT, null, cause);
     }
 }
