@@ -7,25 +7,38 @@ import com.ema.apigateway.auth.dto.*;
 import com.ema.apigateway.auth.services.AuthService;
 import com.ema.apigateway.auth.services.CookieService;
 import com.ema.apigateway.config.settings.AuthSettings;
+import com.ema.apigateway.config.settings.ServerSettings;
+import com.ema.apigateway.exceptions.UnauthorizedException;
 import com.ema.apigateway.responses.ApiResponse;
 import com.ema.apigateway.responses.SuccessResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@Slf4j
 public class AuthController {
     private final AuthService authService;
     private final CookieService cookieService;
     private final AuthSettings authSettings;
+    private final ServerSettings serverSettings;
 
-    public AuthController(AuthService authService, CookieService cookieService, AuthSettings authSettings) {
+    public AuthController(
+        AuthService authService,
+        CookieService cookieService,
+        AuthSettings authSettings,
+        ServerSettings serverSettings
+    ) {
         this.authService = authService;
         this.cookieService = cookieService;
         this.authSettings = authSettings;
+        this.serverSettings = serverSettings;
     }
 
     @PostMapping("/register")
@@ -43,13 +56,13 @@ public class AuthController {
         ResultOfLogin result = authService.login(request);
 
         cookieService.setCookie(
-            "stagehand_refresh_token",
+            serverSettings.refreshCookieName(),
             result.refreshToken(),
             response,
             CookieConfig.createHttpOnlySecureConfig(
-                "/api/v1/auth",
+                authSettings.cookiePath(),
                 Duration.ofDays(authSettings.refreshTokenExpiryDays()),
-                "Strict"
+                authSettings.sameSitePolicy()
             )
         );
 
@@ -61,19 +74,28 @@ public class AuthController {
 
     @PostMapping("/logout")
     public SuccessResponse<Void> logout(
-        @CookieValue(value = "stagehand_refresh_token", required = false)
-        String refreshToken,
+        HttpServletRequest request,
         HttpServletResponse response
     ) {
-        authService.logout(refreshToken);
+        Optional<String> refreshToken = cookieService.readCookie(
+            serverSettings.refreshCookieName(),
+            request
+        );
+
+        if(refreshToken.isEmpty()) {
+            log.debug("Logout called with empty refresh token");
+            return ApiResponse.success("User is already logged out");
+        }
+
+        authService.logout(refreshToken.get());
 
         cookieService.clearCookie(
-            "stagehand_refresh_token",
+            serverSettings.refreshCookieName(),
             response,
             CookieConfig.createHttpOnlySecureConfig(
-                "/api/v1/auth",
+                authSettings.cookiePath(),
                 Duration.ofDays(authSettings.refreshTokenExpiryDays()),
-                "Strict"
+                authSettings.sameSitePolicy()
             )
         );
 
@@ -82,19 +104,28 @@ public class AuthController {
 
     @PostMapping("/refresh-token")
     public SuccessResponse<RefreshResponse> refreshToken(
-        @CookieValue("stagehand_refresh_token") String refreshToken,
+        HttpServletRequest request,
         HttpServletResponse response
     ) {
-        RefreshedTokens refreshedTokens = authService.refreshAccessToken(refreshToken);
+        Optional<String> refreshToken = cookieService.readCookie(
+            serverSettings.refreshCookieName(),
+            request
+        );
+
+        if(refreshToken.isEmpty()) {
+            throw new UnauthorizedException("Refresh token is required", "MISSING_REFRESH_TOKEN");
+        }
+
+        RefreshedTokens refreshedTokens = authService.refreshAccessToken(refreshToken.get());
 
         cookieService.setCookie(
-            "stagehand_refresh_token",
+            serverSettings.refreshCookieName(),
             refreshedTokens.refreshToken(),
             response,
             CookieConfig.createHttpOnlySecureConfig(
-                "/api/v1/auth",
+                authSettings.cookiePath(),
                 Duration.ofDays(authSettings.refreshTokenExpiryDays()),
-                "Strict"
+                authSettings.sameSitePolicy()
             )
         );
 

@@ -2,7 +2,6 @@ package com.ema.apigateway.auth.services;
 
 import com.ema.apigateway.auth.domain.*;
 import com.ema.apigateway.auth.dto.LoginRequest;
-import com.ema.apigateway.auth.dto.LoginResponse;
 import com.ema.apigateway.auth.dto.RegisterRequest;
 import com.ema.apigateway.auth.dto.ViewableUser;
 import com.ema.apigateway.auth.entities.RefreshToken;
@@ -10,7 +9,6 @@ import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.RefreshTokenRepository;
 import com.ema.apigateway.auth.repositories.UserRepository;
 import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
-import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.UnauthorizedException;
 import jakarta.transaction.Transactional;
@@ -48,7 +46,7 @@ public class AuthService {
         boolean isEmailTaken = userRepository.findUserByEmail(request.email()).isPresent();
 
         if(isEmailTaken) {
-            throw new BadRequestException(
+            throw new ConflictException(
                 "Unable to register with the provided credentials",
                 "USER_ALREADY_EXISTS"
             );
@@ -83,6 +81,8 @@ public class AuthService {
         }
 
         User dbUser = userFound.get();
+
+        log.debug("Login attempt for the user '{}'", dbUser.getEmail());
 
         boolean matches = passwordEncoder.matches(request.password(), dbUser.getPasswordHash());
 
@@ -123,14 +123,16 @@ public class AuthService {
         Optional<RefreshToken> tokenFound = refreshTokenRepository.findByTokenHash(tokenHash);
 
         if(tokenFound.isEmpty()) {
-            log.debug("Logout called with unknown refresh token; treating as already logged out");
+            log.warn("Logout called with unknown refresh token; treating as already logged out");
             return;
         }
 
         RefreshToken storedToken = tokenFound.get();
 
+        log.debug("Found refresh token for the user '{}'", storedToken.getUserId());
+
         if(storedToken.isRevoked()) {
-            log.debug("Logout called with already-revoked token for the user '{}'", storedToken.getUserId());
+            log.warn("Logout called with already-revoked token for the user '{}'", storedToken.getUserId());
             return;
         }
 
@@ -141,7 +143,10 @@ public class AuthService {
 
     @Transactional
     public RefreshedTokens refreshAccessToken(String rawRefreshToken) {
-        // Check if the refresh token provided (via cookies) is a jwt issued cookie
+        if(rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw new UnauthorizedException("Refresh token is required", "INVALID_REFRESH_TOKEN");
+        }
+
         UUID userId = jwtService.verifyRefreshToken(rawRefreshToken);
 
         log.debug("Refresh token verified");
@@ -151,7 +156,10 @@ public class AuthService {
         Optional<RefreshToken> tokenFound = refreshTokenRepository.findByTokenHash(refreshTokenHash);
 
         if(tokenFound.isEmpty()) {
-            throw new UnauthorizedException("Provided refresh token is invalid", "INVALID_REFRESH_TOKEN");
+            throw new UnauthorizedException(
+                "Refresh token with the provided hash could not be found",
+                "REFRESH_TOKEN_NOT_FOUND"
+            );
         }
 
         RefreshToken storedToken = tokenFound.get();
@@ -161,7 +169,7 @@ public class AuthService {
         }
 
         if(storedToken.isRevoked()) {
-            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId()); // NOTE: Runs in its own transaction
+            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId()); // Runs in its own transaction
             throw new UnauthorizedException("Refresh token was already revoked", "REFRESH_TOKEN_REVOKED");
         }
 
@@ -182,7 +190,7 @@ public class AuthService {
         try {
             refreshTokenRepository.revokeToken(storedToken.getId());
         } catch (ConflictException e) {
-            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId());
+            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId()); // Runs in its own transaction
             throw new UnauthorizedException("Refresh token was already revoked", "REFRESH_TOKEN_REVOKED");
         }
 
