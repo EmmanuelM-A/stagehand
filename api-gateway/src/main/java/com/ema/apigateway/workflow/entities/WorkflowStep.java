@@ -1,5 +1,6 @@
 package com.ema.apigateway.workflow.entities;
 
+import com.ema.apigateway.workflow.StepType;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -26,15 +27,15 @@ public class WorkflowStep {
     @Setter
     private int stepOrder;
 
-    @Column(name = "step_type", nullable = false, length = 50)
-    private String stepType;
+    @Column(name = "step_type", nullable = false)
+    private StepType stepType;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "config")
     @Setter
     private String config;
 
-    public WorkflowStep(UUID workflowId, int stepOrder, String stepType, String config) {
+    public WorkflowStep(UUID workflowId, int stepOrder, StepType stepType, String config) {
         this.workflowId = workflowId;
         this.stepOrder = stepOrder;
         this.stepType = stepType;
