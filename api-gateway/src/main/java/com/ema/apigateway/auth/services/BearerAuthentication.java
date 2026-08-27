@@ -5,18 +5,19 @@ import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.UserRepository;
 import com.ema.apigateway.auth.services.interfaces.Authentication;
 import com.ema.apigateway.exceptions.UnauthorizedException;
+import com.ema.apigateway.exceptions.UnprocessableEntityException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
 
-@Service
+@Component
 public class BearerAuthentication implements Authentication {
-
     private final JwtService jwtService;
     private final UserRepository userRepository;
 
@@ -25,32 +26,27 @@ public class BearerAuthentication implements Authentication {
         this.userRepository = userRepository;
     }
 
-    public void authenticate(HttpServletRequest request) {
-        String authHeader = request.getHeader("Authorization");
-
-        if(authHeader == null || !authHeader.startsWith("Bearer ")) {
+    @Override
+    public UsernamePasswordAuthenticationToken authenticate(String accessToken) {
+        if(accessToken == null || accessToken.isBlank()) {
             throw new UnauthorizedException(
-                "Invalid Bearer Authorization header",
-                "INVALID_AUTHORIZATION_HEADER"
+                "No access token provided",
+                "ACCESS_TOKEN_REQUIRED"
             );
         }
-
-        String accessToken = authHeader.substring(7);
 
         AccessTokenPayload payload = jwtService.verifyAccessToken(accessToken);
 
         Optional<User> dbUser = userRepository.findById(payload.userId());
 
         if(dbUser.isEmpty()) {
-            throw new UnauthorizedException("The user with the provided id cannot be found", "USER_NOT_FOUND");
+            throw new UnauthorizedException("The user stored in the access token cannot be found", "USER_NOT_FOUND");
         }
 
-        UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+        return new UsernamePasswordAuthenticationToken(
             dbUser.get(),
             null,
             List.of(new SimpleGrantedAuthority("ROLE_" + dbUser.get().getRole()))
         );
-
-        SecurityContextHolder.getContext().setAuthentication(authToken);
     }
 }

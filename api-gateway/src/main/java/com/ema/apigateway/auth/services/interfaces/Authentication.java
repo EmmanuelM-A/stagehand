@@ -1,20 +1,20 @@
 package com.ema.apigateway.auth.services.interfaces;
 
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-
-import java.io.IOException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 /**
  * Interface for handling user authentication.
  */
 public interface Authentication {
     /**
-     * Authenticates the user based on the provided HTTP request.
+     * Authenticates an access token and returns the authenticated principal.
      *
-     * @param request The HTTP request containing authentication details
-     * @throws ServletException If an authentication error occurs
-     * @throws IOException If an I/O error occurs during authentication
+     * @param accessToken The JWT access token to validate and authenticate.
+     *
+     * @return An authenticated UsernamePasswordAuthenticationToken containing the user and their authorities.
+     *
+     * @throws UnauthorizedException If the token is invalid, expired, or the user no longer exists.
+     * @throws UnprocessableEntityException If the token format is malformed.
      */
-    void authenticate(HttpServletRequest request) throws ServletException, IOException;
+    UsernamePasswordAuthenticationToken authenticate(String accessToken);
 }

@@ -5,8 +5,11 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -14,16 +17,14 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 import java.io.IOException;
 
 @Component
+@Slf4j
 public class AuthenticationFilter extends OncePerRequestFilter {
     private final Authentication authentication;
-    private final HandlerExceptionResolver resolver;
 
     public AuthenticationFilter(
-        Authentication authentication,
-        @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver
+        Authentication authentication
     ) {
         this.authentication = authentication;
-        this.resolver = resolver;
     }
 
     @Override
@@ -34,17 +35,17 @@ public class AuthenticationFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
 
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        if(authHeader == null || !authHeader.startsWith("Bearer ")) {
+            log.error("Authorization header is missing or does not contain a Bearer token");
             filterChain.doFilter(request, response);
             return;
         }
 
-        try {
-            authentication.authenticate(request);
-        } catch (Exception ex) {
-            resolver.resolveException(request, response, null, ex);
-            return;
-        }
+        String accessToken = authHeader.substring(7);
+
+        UsernamePasswordAuthenticationToken authToken = authentication.authenticate(accessToken);
+
+        SecurityContextHolder.getContext().setAuthentication(authToken);
 
         filterChain.doFilter(request, response);
     }
