@@ -9,12 +9,6 @@ import java.util.Map;
  */
 public record ErrorInfo(
     @NotNull String code,
-    Map<String, Object> details,
+    Map<String, String> details,
     String stackTrace
-) {
-    public ErrorInfo(String code, Map<String, Object> details, String stackTrace) {
-        this.code = code;
-        this.details = details;
-        this.stackTrace = stackTrace;
-    }
-}
+) {}
