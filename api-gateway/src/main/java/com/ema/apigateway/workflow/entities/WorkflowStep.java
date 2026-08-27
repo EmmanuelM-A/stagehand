@@ -1,6 +1,8 @@
 package com.ema.apigateway.workflow.entities;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,6 +13,7 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Getter
 @Table(name = "workflow_steps")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WorkflowStep {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -31,5 +34,15 @@ public class WorkflowStep {
     @Setter
     private String config;
 
-    protected WorkflowStep() {}
+    public WorkflowStep(UUID workflowId, int stepOrder, String stepType, String config) {
+        this.workflowId = workflowId;
+        this.stepOrder = stepOrder;
+        this.stepType = stepType;
+        this.config = config;
+    }
+
+    @Override
+    public String toString() {
+        return "WorkflowStep[workflowId: " + workflowId + ", stepOrder: " + stepOrder + ", stepType: " + stepType + "]";
+    }
 }

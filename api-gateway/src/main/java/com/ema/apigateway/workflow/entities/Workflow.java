@@ -1,7 +1,9 @@
 package com.ema.apigateway.workflow.entities;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
@@ -10,6 +12,7 @@ import java.util.UUID;
 @Entity
 @Getter
 @Table(name = "workflows")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Workflow {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -18,7 +21,7 @@ public class Workflow {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false)
     @Setter
     private String name;
 
@@ -30,7 +33,12 @@ public class Workflow {
     @Setter
     private int version;
 
-    protected Workflow() {}
+    public Workflow(UUID userId, String name) {
+        this.userId = userId;
+        this.name = name;
+        this.createdAt = Instant.now();
+        this.version = 0;
+    }
 
     @Override
     public String toString() {
