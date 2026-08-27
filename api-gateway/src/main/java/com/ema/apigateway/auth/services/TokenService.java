@@ -21,7 +21,7 @@ public class TokenService {
             throw new InternalServerException(
                 "SHA-256 algorithm is not available",
                 "SHA256_NOT_AVAILABLE",
-                Map.of("cause", e)
+                e
             );
         }
     }
