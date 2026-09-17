@@ -1,7 +1,9 @@
 package com.ema.apigateway.workflow.repositories.custom;
 
 import com.ema.apigateway.exceptions.ApiException;
+import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
+import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
 import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.repositories.interfaces.WorkflowRepositoryCustom;
@@ -68,6 +70,7 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     }
 
     @Override
+    @Transactional
     public void deleteWorkflow(UUID workflowId, UUID userId) {
         try {
             int deleted = entityManager.createQuery(
@@ -76,12 +79,25 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
              .setParameter("userId", userId)
              .executeUpdate();
 
-            if (deleted == 1) {
-                return;
+            if (deleted == 1) return;
+
+            // If no rows were deleted, check if the workflow exists but belongs to another user
+
+            boolean exists = entityManager.createQuery(
+                "SELECT COUNT(w) > 0 FROM Workflow w WHERE w.id = :workflowId",
+                Boolean.class
+            ).setParameter("workflowId", workflowId)
+             .getSingleResult();
+
+            if (exists) {
+                throw new ForbiddenException(
+                    "User is not permitted to delete this workflow",
+                    "WORKFLOW_DELETE_FORBIDDEN"
+                );
             }
 
             throw new NotFoundException(
-                "Workflow not found or you do not have permission to delete it",
+                "No workflow found with the provided ID",
                 "WORKFLOW_NOT_FOUND"
             );
         } catch (ApiException e) {
@@ -100,7 +116,57 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     }
 
     @Override
+    @Transactional
     public Workflow updateWorkflow(Workflow workflow, UUID workflowId, UUID userId) {
+        try {
+            int updated = entityManager.createQuery(
+                "UPDATE Workflow workflow " +
+                    "SET workflow.name = :name, workflow.version = workflow.version + 1 " +
+                    "WHERE workflow.id = :workflowId " +
+                    "AND workflow.userId = :userId " +
+                    "AND workflow.version = :version"
+            ).setParameter("name", workflow.getName())
+             .setParameter("workflowId", workflowId)
+             .setParameter("userId", userId)
+             .setParameter("version", workflow.getVersion())
+             .executeUpdate();
 
+            if (updated == 1) {
+                return entityManager.find(Workflow.class, workflowId);
+            }
+
+            Workflow existingWorkflow = entityManager.find(Workflow.class, workflowId);
+
+            if (existingWorkflow == null) {
+                throw new NotFoundException(
+                    "No workflow found with the provided ID",
+                    "WORKFLOW_NOT_FOUND"
+                );
+            }
+
+            if (!existingWorkflow.getUserId().equals(userId)) {
+                throw new ForbiddenException(
+                    "You cannot update this workflow",
+                    "WORKFLOW_UPDATE_FORBIDDEN"
+                );
+            }
+
+            throw new ConflictException(
+                "Workflow version conflict. Refresh and try again",
+                "WORKFLOW_VERSION_CONFLICT"
+            );
+        } catch (ApiException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst updating a workflow",
+                "WORKFLOW_UPDATE_ERROR",
+                Map.of(
+                    "workflowId", workflowId.toString(),
+                    "userId", userId.toString()
+                ),
+                e
+            );
+        }
     }
 }
