@@ -1,9 +1,9 @@
 package com.ema.apigateway.workflow.dto;
 
-import java.util.UUID;
+
+import com.ema.apigateway.workflow.domain.StepType;
 
 public record ViewableWorkflowStep(
-    UUID workflowId,
     int stepOrder,
-    String stepType
+    StepType stepType
 ) {} // TODO: Add config field but sanitize it to avoid exposing sensitive information. ViewableConfig
