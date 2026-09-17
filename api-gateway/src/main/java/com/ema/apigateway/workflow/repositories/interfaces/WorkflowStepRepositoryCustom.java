@@ -1,12 +1,12 @@
 package com.ema.apigateway.workflow.repositories.interfaces;
 
 import com.ema.apigateway.workflow.entities.WorkflowStep;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.UUID;
 
 public interface WorkflowStepRepositoryCustom {
-    WorkflowStep create(WorkflowStep workflowStep);
-    List<WorkflowStep> createMany(List<WorkflowStep> workflowSteps);
-    List<WorkflowStep> findAllWorkflowStepsForTheWorkflow(UUID workflowId);
+    int createMany(List<WorkflowStep> workflowSteps);
+    List<WorkflowStep> findWorkflowStepsForWorkflow(UUID workflowId, Pageable pagination);
 }
