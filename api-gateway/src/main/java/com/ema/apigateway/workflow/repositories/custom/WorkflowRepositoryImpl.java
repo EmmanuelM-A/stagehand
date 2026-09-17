@@ -1,6 +1,8 @@
 package com.ema.apigateway.workflow.repositories.custom;
 
+import com.ema.apigateway.exceptions.ApiException;
 import com.ema.apigateway.exceptions.DatabaseException;
+import com.ema.apigateway.exceptions.NotFoundException;
 import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.repositories.interfaces.WorkflowRepositoryCustom;
 import jakarta.persistence.EntityManager;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Repository
@@ -62,5 +65,42 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
                 e
             );
         }
+    }
+
+    @Override
+    public void deleteWorkflow(UUID workflowId, UUID userId) {
+        try {
+            int deleted = entityManager.createQuery(
+                "DELETE FROM Workflow workflow WHERE workflow.id = :workflowId AND workflow.userId = :userId"
+            ).setParameter("workflowId", workflowId)
+             .setParameter("userId", userId)
+             .executeUpdate();
+
+            if (deleted == 1) {
+                return;
+            }
+
+            throw new NotFoundException(
+                "Workflow not found or you do not have permission to delete it",
+                "WORKFLOW_NOT_FOUND"
+            );
+        } catch (ApiException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst deleting a workflow",
+                "WORKFLOW_DELETION_ERROR",
+                Map.of(
+                    "workflowId", workflowId.toString(),
+                    "userId", userId.toString()
+                ),
+                e
+            );
+        }
+    }
+
+    @Override
+    public Workflow updateWorkflow(Workflow workflow, UUID workflowId, UUID userId) {
+
     }
 }
