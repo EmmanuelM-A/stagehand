@@ -6,4 +6,4 @@ public record ViewableWorkflowStep(
     UUID workflowId,
     int stepOrder,
     String stepType
-) {} // NOTE: Consider adding config but it will need a JSON representation
+) {} // TODO: Add config field but sanitize it to avoid exposing sensitive information. ViewableConfig
