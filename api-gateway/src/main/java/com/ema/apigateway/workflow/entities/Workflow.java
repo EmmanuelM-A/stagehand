@@ -6,6 +6,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -32,6 +34,9 @@ public class Workflow {
     @Column(nullable = false)
     @Setter
     private int version;
+
+    @OneToMany(mappedBy = "workflow", cascade = CascadeType.REMOVE, orphanRemoval = true)
+    private List<WorkflowStep> steps = new ArrayList<>();
 
     public Workflow(UUID userId, String name) {
         this.userId = userId;

@@ -23,6 +23,10 @@ public class WorkflowStep {
     @Column(name = "workflow_id", nullable = false)
     private UUID workflowId;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "workflow_id", nullable = false, insertable = false, updatable = false)
+    private Workflow workflow;
+
     @Column(name = "step_order", nullable = false)
     @Setter
     private int stepOrder;
