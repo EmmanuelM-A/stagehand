@@ -11,6 +11,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -116,7 +117,7 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Workflow updateWorkflow(Workflow workflow, UUID workflowId, UUID userId) {
         try {
             int updated = entityManager.createQuery(
