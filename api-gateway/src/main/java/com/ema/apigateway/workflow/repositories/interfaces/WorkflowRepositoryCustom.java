@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public interface WorkflowRepositoryCustom {
     Workflow create(Workflow workflow);
-    Workflow findWorkflowById(UUID workflowId);
+    Workflow findWorkflowById(UUID workflowId, UUID userId);
     List<Workflow> listWorkflowsForUser(UUID userId, Pageable pageable);
     void deleteWorkflow(UUID workflowId, UUID userId);
     Workflow updateWorkflow(Workflow workflow, UUID workflowId, UUID userId);

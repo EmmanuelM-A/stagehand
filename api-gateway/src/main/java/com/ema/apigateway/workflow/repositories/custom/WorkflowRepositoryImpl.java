@@ -9,7 +9,6 @@ import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.repositories.interfaces.WorkflowRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -41,13 +40,40 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     }
 
     @Override
-    public Workflow findWorkflowById(UUID workflowId) {
+    public Workflow findWorkflowById(UUID workflowId, UUID userId) {
         try {
-            return entityManager.find(Workflow.class, workflowId);
+            Workflow workflow = entityManager.find(Workflow.class, workflowId);
+
+            if (workflow == null) {
+                throw new NotFoundException(
+                    "No workflow found with the provided ID",
+                    "WORKFLOW_NOT_FOUND",
+                    Map.of("workflowId", workflowId.toString())
+                );
+            }
+
+            if (!workflow.getUserId().equals(userId)) {
+                throw new ForbiddenException(
+                    "User is not permitted to access this workflow",
+                    "ACCESS_DENIED",
+                    Map.of(
+                        "workflowId", workflowId.toString(),
+                        "userId", userId.toString()
+                    )
+                );
+            }
+
+            return workflow;
+        } catch (ApiException e) {
+            throw e;
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a workflow by ID",
                 "ERROR_FETCHING_WORKFLOW",
+                Map.of(
+                    "workflowId", workflowId.toString(),
+                    "userId", userId.toString()
+                ),
                 e
             );
         }
