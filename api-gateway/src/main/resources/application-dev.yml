@@ -51,3 +51,6 @@ app:
     access-token-expiry-mins: 15
     refresh-token-expiry-days: 7
 
+  repository:
+    bulk-insertion-batch-size: 50
+    bulk-update-batch-size: 50
