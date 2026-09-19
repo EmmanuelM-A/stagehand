@@ -6,6 +6,8 @@ import org.springframework.data.domain.Pageable;
 import java.util.List;
 import java.util.UUID;
 
+// TODO: Remove ownership checks from repository layer and move them to service layer.
+
 public interface WorkflowRepositoryCustom {
     Workflow create(Workflow workflow);
     Workflow findWorkflowById(UUID workflowId, UUID userId);
