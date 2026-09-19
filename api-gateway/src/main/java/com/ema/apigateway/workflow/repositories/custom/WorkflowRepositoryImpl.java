@@ -9,6 +9,7 @@ import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.repositories.interfaces.WorkflowRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;

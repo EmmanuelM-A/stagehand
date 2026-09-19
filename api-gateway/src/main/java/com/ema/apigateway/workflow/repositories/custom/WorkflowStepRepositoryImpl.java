@@ -56,22 +56,28 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public List<WorkflowStep> findWorkflowStepsForWorkflow(UUID workflowId, Pageable pagination) {
+    public List<WorkflowStep> findWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable) {
+        Pageable pagination = pageable == null ? Pageable.unpaged() : pageable;
+
         try {
-            return entityManager.createQuery(
-                "SELECT step FROM WorkflowStep step " +
-                    "WHERE step.workflowId = :workflowId " +
-                    "ORDER BY step.stepOrder ASC",
-                WorkflowStep.class
-            ).setParameter("workflowId", workflowId)
-             .setFirstResult((int) pagination.getOffset())
-             .setMaxResults(pagination.getPageSize())
-             .getResultList();
+            var query = entityManager.createQuery(
+               "SELECT step FROM WorkflowStep step " +
+                   "WHERE step.workflowId = :workflowId " +
+                   "ORDER BY step.stepOrder ASC",
+               WorkflowStep.class
+            ).setParameter("workflowId", workflowId);
+
+            if (pagination.isPaged()) {
+               query.setFirstResult((int) pagination.getOffset())
+                    .setMaxResults(pagination.getPageSize());
+            }
+
+            return query.getResultList();
         } catch (Exception e) {
             throw new DatabaseException(
-                "An error occurred whilst retrieving workflow steps for a workflow",
-                "ERROR_RETRIEVING_WORKFLOW_STEPS",
-                e
+               "An error occurred whilst retrieving workflow steps for a workflow",
+               "ERROR_RETRIEVING_WORKFLOW_STEPS",
+               e
             );
         }
     }

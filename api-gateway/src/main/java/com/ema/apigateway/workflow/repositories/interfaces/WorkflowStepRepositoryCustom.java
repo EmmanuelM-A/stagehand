@@ -8,6 +8,6 @@ import java.util.UUID;
 
 public interface WorkflowStepRepositoryCustom {
     int createMany(List<WorkflowStep> workflowSteps);
-    List<WorkflowStep> findWorkflowStepsForWorkflow(UUID workflowId, Pageable pagination);
+    List<WorkflowStep> findWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable);
     void updateMany(List<WorkflowStep> updatedWorkflowSteps);
 }
