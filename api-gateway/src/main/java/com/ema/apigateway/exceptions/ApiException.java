@@ -9,6 +9,7 @@ import java.util.Map;
 
 /**
  * Custom base exception class for API errors.
+ * Never test an exception by its message, details or errorCode. Use only the statusCode!!!
  */
 @Getter
 public class ApiException extends RuntimeException {
