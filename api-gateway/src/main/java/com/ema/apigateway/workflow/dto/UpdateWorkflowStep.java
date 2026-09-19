@@ -1,8 +1,10 @@
 package com.ema.apigateway.workflow.dto;
 
-import tools.jackson.databind.JsonNode;
+import java.util.Optional;
+import java.util.UUID;
 
 public record UpdateWorkflowStep(
-    int newStepOrder,
-    JsonNode newConfig
+    UUID id,
+    Optional<Integer> newStepOrder,
+    Optional<String> newConfig
 ) {}
