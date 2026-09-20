@@ -1,6 +1,7 @@
 package com.ema.apigateway.auth.services;
 
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
+import com.ema.apigateway.auth.domain.AuthenticatedUser;
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.UserRepository;
 import com.ema.apigateway.auth.services.interfaces.Authentication;
@@ -39,8 +40,14 @@ public class BearerAuthentication implements Authentication {
             throw new UnauthorizedException("The user stored in the access token cannot be found", "USER_NOT_FOUND");
         }
 
+        AuthenticatedUser authUser = new AuthenticatedUser(
+            dbUser.get().getId(),
+            dbUser.get().getEmail(),
+            dbUser.get().getRole()
+        );
+
         return new UsernamePasswordAuthenticationToken(
-            dbUser.get(),
+            authUser,
             null,
             List.of(new SimpleGrantedAuthority("ROLE_" + dbUser.get().getRole()))
         );
