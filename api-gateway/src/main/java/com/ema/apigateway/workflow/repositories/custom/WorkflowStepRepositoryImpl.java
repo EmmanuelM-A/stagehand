@@ -1,23 +1,15 @@
 package com.ema.apigateway.workflow.repositories.custom;
 
 import com.ema.apigateway.config.settings.RepositorySettings;
-import com.ema.apigateway.exceptions.ApiException;
-import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.DatabaseException;
-import com.ema.apigateway.exceptions.NotFoundException;
 import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.apigateway.workflow.repositories.interfaces.WorkflowStepRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 @Repository
 public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom {
@@ -56,6 +48,19 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
+    public Optional<WorkflowStep> findWorkflowStepById(UUID workflowId) {
+        try {
+            return Optional.ofNullable(entityManager.find(WorkflowStep.class, workflowId));
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst retrieving a workflow step by ID",
+                "ERROR_RETRIEVING_WORKFLOW_STEP",
+                e
+            );
+        }
+    }
+
+    @Override
     public List<WorkflowStep> findWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable) {
         Pageable pagination = pageable == null ? Pageable.unpaged() : pageable;
 
@@ -83,38 +88,10 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void updateMany(List<WorkflowStep> updatedWorkflowSteps) {
-        if (updatedWorkflowSteps == null || updatedWorkflowSteps.isEmpty()) return;
-
-        UUID workflowId = updatedWorkflowSteps.get(0).getWorkflowId();
-
-        boolean sameWorkflow = updatedWorkflowSteps.stream()
-            .allMatch(step -> Objects.equals(step.getWorkflowId(), workflowId));
-
-        if (!sameWorkflow) {
-            throw new BadRequestException(
-                "All workflow steps must belong to the same workflow",
-                "MIXED_WORKFLOW_IDS_NOT_ALLOWED",
-                Map.of("workflowId", workflowId.toString())
-            );
-        }
+    public List<WorkflowStep> updateMany(List<WorkflowStep> updatedWorkflowSteps, UUID workflowId) {
+        if (updatedWorkflowSteps == null || updatedWorkflowSteps.isEmpty()) return List.of();
 
         try {
-            boolean workflowExists = entityManager.createQuery(
-                    "SELECT COUNT(w) > 0 FROM Workflow w WHERE w.id = :workflowId",
-                    Boolean.class
-                ).setParameter("workflowId", workflowId)
-                .getSingleResult();
-
-            if (!workflowExists) {
-                throw new NotFoundException(
-                    "No workflow found with the provided ID",
-                    "WORKFLOW_NOT_FOUND",
-                    Map.of("workflowId", workflowId.toString())
-                );
-            }
-
             int batchSize = repositorySettings.bulkUpdateBatchSize();
 
             for (int i = 0; i < updatedWorkflowSteps.size(); i++) {
@@ -124,13 +101,30 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
                     entityManager.clear();
                 }
             }
-        } catch (ApiException e) {
-            throw e;
+            return updatedWorkflowSteps;
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst updating workflow steps",
                 "ERROR_UPDATING_WORKFLOW_STEPS",
-                Map.of("workflowId", workflowId.toString()),
+                e
+            );
+        }
+    }
+
+    @Override
+    public boolean workflowStepExists(UUID workflowId) {
+        try {
+            Long count = entityManager.createQuery(
+                "SELECT COUNT(step) FROM WorkflowStep step WHERE step.workflowId = :workflowId",
+                Long.class
+            ).setParameter("workflowId", workflowId)
+            .getSingleResult();
+
+            return count > 0;
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst checking for the existence of a workflow step",
+                "EXISTENCE_CHECK_ERROR",
                 e
             );
         }
