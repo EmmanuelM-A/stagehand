@@ -3,6 +3,7 @@ package com.ema.apigateway.workflow.repositories.interfaces;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.apigateway.workflow.entities.Workflow;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
@@ -33,10 +34,10 @@ public interface WorkflowRepositoryCustom {
      * Lists workflows for a specific user with pagination support.
      * @param userId The UUID of the user whose workflows are to be listed.
      * @param pageable The pagination information.
-     * @return A list of workflows belonging to the specified user.
+     * @return A list of paginated workflows belonging to the specified user.
      * @throws DatabaseException If there is an error during the database operation.
      */
-    List<Workflow> listWorkflowsForUser(UUID userId, Pageable pageable);
+    Page<Workflow> listWorkflowsForUser(UUID userId, Pageable pageable);
 
     /**
      * Deletes a workflow by its ID.

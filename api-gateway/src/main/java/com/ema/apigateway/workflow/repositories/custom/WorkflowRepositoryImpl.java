@@ -6,6 +6,8 @@ import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.repositories.interfaces.WorkflowRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,15 +52,25 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     }
 
     @Override
-    public List<Workflow> listWorkflowsForUser(UUID userId, Pageable pagination) {
+    public Page<Workflow> listWorkflowsForUser(UUID userId, Pageable pageable) {
         try {
-            return entityManager.createQuery(
-                "SELECT workflow FROM Workflow workflow " +
-                    "WHERE workflow.userId = :userId", Workflow.class
-            ).setParameter("userId", userId)
-             .setFirstResult((int) pagination.getOffset())
-             .setMaxResults(pagination.getPageSize())
-             .getResultList();
+            List<Workflow> workflows = entityManager.createQuery(
+                    "SELECT workflow FROM Workflow workflow " +
+                        "WHERE workflow.userId = :userId", Workflow.class
+                )
+                .setParameter("userId", userId)
+                .setFirstResult((int) pageable.getOffset())
+                .setMaxResults(pageable.getPageSize())
+                .getResultList();
+
+            Long total = entityManager.createQuery(
+                    "SELECT COUNT(workflow) FROM Workflow workflow " +
+                        "WHERE workflow.userId = :userId", Long.class
+                )
+                .setParameter("userId", userId)
+                .getSingleResult();
+
+            return new PageImpl<>(workflows, pageable, total);
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst listing workflows for a user",
