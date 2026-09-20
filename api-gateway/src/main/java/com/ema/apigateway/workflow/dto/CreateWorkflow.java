@@ -1,10 +1,8 @@
 package com.ema.apigateway.workflow.dto;
 
 import java.util.List;
-import java.util.UUID;
 
-public record CreateWorkflowRequest(
-    UUID userId,
+public record CreateWorkflow(
     String name,
     List<CreateWorkflowStep> steps
 ) {
