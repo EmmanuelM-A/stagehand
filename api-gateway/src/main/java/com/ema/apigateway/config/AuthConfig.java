@@ -30,20 +30,6 @@ public class AuthConfig {
     }
 
     @Bean
-    public AuthenticatedUser authenticatedUser() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-
-        if (auth == null) {
-            throw new UnauthorizedException(
-                "User is not authenticated",
-                "ACCESS_DENIED"
-            );
-        }
-
-        return (AuthenticatedUser) auth.getPrincipal();
-    }
-
-    @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -51,14 +37,16 @@ public class AuthConfig {
                 sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .authorizeHttpRequests(auth -> auth
+                // TODO: Add more public endpoints here
                 .requestMatchers(
                     "/api/v1/auth/register",
                     "/api/v1/auth/login",
-                    "/api/v1/auth/logout",
-                    "/api/v1/auth/refresh-token"
+                    "/api/v1/auth/logout", // FIXME: Move this to a protected endpoint
+                    "/api/v1/auth/refresh-token" // FIXME: Move this to a protected endpoint
                 ).permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
+                // Add workflow endpoints As protected endpoints
             )
             .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
