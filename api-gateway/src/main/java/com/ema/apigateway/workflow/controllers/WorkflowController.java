@@ -61,5 +61,16 @@ public class WorkflowController {
         return ApiResponse.success("Workflows retrieved successfully", workflows);
     }
 
+    @GetMapping("/{workflowId}/steps")
+    public SuccessResponse<Void> listWorkflowStepsForWorkflow() { return null; }
+
+    @PatchMapping("/{workflowId}")
+    public SuccessResponse<Void> updateWorkflow() { return null; }
+
+    @PatchMapping("/{workflowId}/steps")
+    public SuccessResponse<Void> updateWorkflowSteps() { return null; }
+
+    @DeleteMapping("/{workflowId}")
+    public SuccessResponse<Void> deleteWorkflow() { return null; }
 
 }
