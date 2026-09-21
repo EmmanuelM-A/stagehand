@@ -8,6 +8,5 @@ public record ViewableWorkflow(
     UUID userId,
     String name,
     Instant createdAt,
-    int version,
-    List<ViewableWorkflowStep> steps
+    int version
 ) {}

@@ -36,7 +36,7 @@ public class WorkflowService {
         this.workflowStepRepository = workflowStepRepository;
     }
 
-    // TODO: Remove steps from ViewableWorkflow and fetch them separately via a dedicated endpoint
+    // TODO: Test repository methods for workflow steps and workflows
 
     @Transactional
     public ViewableWorkflow createWorkflow(CreateWorkflow data, UUID userId) {
@@ -79,11 +79,7 @@ public class WorkflowService {
             savedWorkflow.getUserId(),
             savedWorkflow.getName(),
             savedWorkflow.getCreatedAt(),
-            savedWorkflow.getVersion(),
-            steps.stream().map(step -> new ViewableWorkflowStep(
-                step.getStepOrder(),
-                step.getStepType()
-            )).toList() // NOTE: Returned here (unpaginated) for convenience - Should be fetched separately!
+            savedWorkflow.getVersion()
         );
     }
 
