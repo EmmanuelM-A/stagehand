@@ -1,5 +1,8 @@
 package com.ema.apigateway.responses;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
 import java.time.Instant;
 import java.util.Map;
 
@@ -11,8 +14,25 @@ public class ApiResponse {
         /* This utility class should not be instantiated */
     }
 
+    public static <T> ResponseEntity<SuccessResponse<T>> success(
+        HttpStatus status,
+        String message,
+        T data
+    ) {
+        SuccessResponse<T> response = new SuccessResponse<>(true, Instant.now(), message, data);
+        return ResponseEntity.status(status).body(response);
+    }
+
     public static <T> SuccessResponse<T> success(String message, T data) {
         return new SuccessResponse<>(true, Instant.now(), message, data);
+    }
+
+    public static <T> ResponseEntity<SuccessResponse<T>> success(
+        HttpStatus status,
+        String message
+    ) {
+        SuccessResponse<T> response = new SuccessResponse<>(true, Instant.now(), message, null);
+        return ResponseEntity.status(status).body(response);
     }
 
     public static <T> SuccessResponse<T> success(String message) {
