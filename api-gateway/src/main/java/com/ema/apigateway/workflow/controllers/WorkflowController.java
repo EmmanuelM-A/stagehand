@@ -5,6 +5,7 @@ import com.ema.apigateway.responses.ApiResponse;
 import com.ema.apigateway.responses.SuccessResponse;
 import com.ema.apigateway.workflow.dto.CreateWorkflow;
 import com.ema.apigateway.workflow.dto.ViewableWorkflow;
+import com.ema.apigateway.workflow.dto.ViewableWorkflowStep;
 import com.ema.apigateway.workflow.services.WorkflowService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -54,7 +55,7 @@ public class WorkflowController {
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
         @PageableDefault(size = 10) Pageable paginate
     ) {
-        Page<ViewableWorkflow> workflows = workflowService.getAllWorkflowsFor(
+        Page<ViewableWorkflow> workflows = workflowService.getAllWorkflowsForUser(
             authenticatedUser.userId(), paginate
         );
 
@@ -62,7 +63,17 @@ public class WorkflowController {
     }
 
     @GetMapping("/{workflowId}/steps")
-    public SuccessResponse<Void> listWorkflowStepsForWorkflow() { return null; }
+    public SuccessResponse<Page<ViewableWorkflowStep>> listWorkflowStepsForWorkflow(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+        @PathVariable String workflowId,
+        @PageableDefault(size = 10) Pageable paginate
+    ) {
+        Page<ViewableWorkflowStep> steps = workflowService.getStepsForWorkflow(
+            UUID.fromString(workflowId), authenticatedUser.userId(), paginate
+        );
+
+        return ApiResponse.success("Workflow steps retrieved successfully", steps);
+    }
 
     @PatchMapping("/{workflowId}")
     public SuccessResponse<Void> updateWorkflow() { return null; }

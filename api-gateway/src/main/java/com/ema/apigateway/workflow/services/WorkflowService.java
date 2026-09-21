@@ -54,6 +54,8 @@ public class WorkflowService {
             );
         }
 
+        verifyUserExists(userId);
+
         Workflow workflow = new Workflow(userId, data.name());
 
         List<WorkflowStep> steps = new ArrayList<>();
@@ -84,18 +86,11 @@ public class WorkflowService {
     }
 
     public ViewableWorkflow getWorkflowById(UUID workflowId, UUID userId) {
-        Optional<User> userFound = userRepository.findUserById(userId);
-
-        if (userFound.isEmpty()) {
-            throw new NotFoundException(
-                "No user found with the provided ID",
-                "USER_NOT_FOUND"
-            );
-        }
+        verifyUserExists(userId);
 
         Optional<Workflow> workflowFound = workflowRepository.findWorkflowById(workflowId);
 
-        if(workflowFound.isEmpty()) {
+        if (workflowFound.isEmpty()) {
             throw new NotFoundException(
                 "No workflow found with the provided ID",
                 "WORKFLOW_NOT_FOUND"
@@ -115,20 +110,12 @@ public class WorkflowService {
             workflow.getUserId(),
             workflow.getName(),
             workflow.getCreatedAt(),
-            workflow.getVersion(),
-            new ArrayList<>() // Workflow steps are fetched separately as needed
+            workflow.getVersion()
         );
     }
 
-    public Page<ViewableWorkflow> getAllWorkflowsFor(UUID userId, Pageable pageable) {
-        Optional<User> userFound = userRepository.findUserById(userId);
-
-        if (userFound.isEmpty()) {
-            throw new NotFoundException(
-                "No user found with the provided ID",
-                "USER_NOT_FOUND"
-            );
-        }
+    public Page<ViewableWorkflow> getAllWorkflowsForUser(UUID userId, Pageable pageable) {
+        verifyUserExists(userId);
 
         Page<Workflow> workflows = workflowRepository.listWorkflowsForUser(userId, pageable);
 
@@ -136,21 +123,13 @@ public class WorkflowService {
             workflow.getUserId(),
             workflow.getName(),
             workflow.getCreatedAt(),
-            workflow.getVersion(),
-            new ArrayList<>() // Workflow steps are fetched separately as needed
+            workflow.getVersion()
         ));
     }
 
-    // NOTE: endpoint /workflows/{workflowId}/steps
-    public List<ViewableWorkflowStep> getStepsForWorkflow(UUID workflowId, UUID userId, Pageable pageable) {
-        Optional<User> userFound = userRepository.findUserById(userId);
 
-        if (userFound.isEmpty()) {
-            throw new NotFoundException(
-                "No user found with the provided ID",
-                "USER_NOT_FOUND"
-            );
-        }
+    public Page<ViewableWorkflowStep> getStepsForWorkflow(UUID workflowId, UUID userId, Pageable pageable) {
+        verifyUserExists(userId);
 
         Optional<Workflow> workflowFound = workflowRepository.findWorkflowById(workflowId);
 
@@ -168,12 +147,12 @@ public class WorkflowService {
             );
         }
 
-        List<WorkflowStep> steps = workflowStepRepository.findWorkflowStepsForWorkflow(workflowId, pageable);
+        Page<WorkflowStep> steps = workflowStepRepository.listWorkflowStepsForWorkflow(workflowId, pageable);
 
-        return steps.stream().map(step -> new ViewableWorkflowStep(
+        return steps.map(step -> new ViewableWorkflowStep(
             step.getStepOrder(),
             step.getStepType()
-        )).toList();
+        ));
     }
 
     @Transactional
@@ -261,5 +240,18 @@ public class WorkflowService {
     public void deleteWorkflow(UUID workflowId, UUID userId) {
         // The delete operation validates the workflow existence and user ownership before deletion
         workflowRepository.deleteWorkflowById(workflowId);
+    }
+
+    private User verifyUserExists(UUID userId) {
+        Optional<User> userFound = userRepository.findUserById(userId);
+
+        if (userFound.isEmpty()) {
+            throw new NotFoundException(
+                "No user found with the provided ID",
+                "USER_NOT_FOUND"
+            );
+        }
+
+        return userFound.get();
     }
 }
