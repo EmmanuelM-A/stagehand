@@ -15,6 +15,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
@@ -41,11 +43,17 @@ public class AuthController {
         this.serverSettings = serverSettings;
     }
 
+    // REFACTOR/FIXME: Use the ResponseEntity for all responses to have consistent status codes and headers
+
     @PostMapping("/register")
-    public SuccessResponse<ViewableUser> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<SuccessResponse<ViewableUser>> register(@Valid @RequestBody RegisterRequest request) {
         ViewableUser registeredUser = authService.register(request);
 
-        return ApiResponse.success("User registration successful", registeredUser);
+        SuccessResponse<ViewableUser> response = ApiResponse.success(
+            "User registration successful", registeredUser
+        );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/login")
