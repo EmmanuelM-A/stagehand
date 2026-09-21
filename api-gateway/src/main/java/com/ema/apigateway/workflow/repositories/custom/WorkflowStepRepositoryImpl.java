@@ -6,6 +6,8 @@ import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.apigateway.workflow.repositories.interfaces.WorkflowStepRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
@@ -61,23 +63,29 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public List<WorkflowStep> findWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable) {
-        Pageable pagination = pageable == null ? Pageable.unpaged() : pageable;
-
+    public Page<WorkflowStep> listWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable) {
         try {
-            var query = entityManager.createQuery(
+            List<WorkflowStep> steps = entityManager.createQuery(
                "SELECT step FROM WorkflowStep step " +
                    "WHERE step.workflowId = :workflowId " +
                    "ORDER BY step.stepOrder ASC",
                WorkflowStep.class
-            ).setParameter("workflowId", workflowId);
+            )
+            .setParameter("workflowId", workflowId)
+            .setFirstResult((int) pageable.getOffset())
+            .setMaxResults(pageable.getPageSize())
+            .getResultList();
 
-            if (pagination.isPaged()) {
-               query.setFirstResult((int) pagination.getOffset())
-                    .setMaxResults(pagination.getPageSize());
-            }
 
-            return query.getResultList();
+            Long total = entityManager.createQuery(
+                "SELECT COUNT(workflow) FROM Workflow workflow " +
+                "WHERE workflow.id = :workflowId",
+                Long.class
+            )
+            .setParameter("workflowId", workflowId)
+            .getSingleResult();
+
+            return new PageImpl<>(steps, pageable, total);
         } catch (Exception e) {
             throw new DatabaseException(
                "An error occurred whilst retrieving workflow steps for a workflow",

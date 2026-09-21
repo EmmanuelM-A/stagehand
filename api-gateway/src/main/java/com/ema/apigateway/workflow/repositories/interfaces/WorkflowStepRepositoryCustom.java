@@ -1,6 +1,7 @@
 package com.ema.apigateway.workflow.repositories.interfaces;
 
 import com.ema.apigateway.workflow.entities.WorkflowStep;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
@@ -29,9 +30,9 @@ public interface WorkflowStepRepositoryCustom {
      * Finds WorkflowStep entities associated with a specific Workflow ID.
      * @param workflowId The UUID of the Workflow whose steps are to be retrieved.
      * @param pageable Pageable object for pagination and sorting.
-     * @return List of WorkflowStep entities associated with the specified Workflow ID.
+     * @return List of paginated WorkflowStep entities associated with the specified Workflow ID.
      */
-    List<WorkflowStep> findWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable);
+    Page<WorkflowStep> listWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable);
 
     /**
      * Updates multiple WorkflowStep entities in the database.
