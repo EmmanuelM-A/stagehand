@@ -6,6 +6,7 @@ import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.apigateway.workflow.repositories.interfaces.WorkflowStepRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -26,7 +27,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public int createMany(List<WorkflowStep> workflowSteps) {
+    public int createMany(@NotNull List<WorkflowStep> workflowSteps) {
         if (workflowSteps == null || workflowSteps.isEmpty()) return 0;
 
         int batchSize = repositorySettings.bulkInsertionBatchSize();
@@ -34,11 +35,13 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
         try {
             for (int i = 0; i < workflowSteps.size(); i++) {
                 entityManager.persist(workflowSteps.get(i));
-                if (i > 0 && i % batchSize == 0) {
+                if ((i + 1) % batchSize == 0) {
                     entityManager.flush();
                     entityManager.clear();
                 }
             }
+            entityManager.flush();
+            entityManager.clear();
             return workflowSteps.size();
         } catch (Exception e) {
             throw new DatabaseException(
@@ -50,7 +53,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public Optional<WorkflowStep> findWorkflowStepById(UUID workflowId) {
+    public Optional<WorkflowStep> findWorkflowStepById(@NotNull UUID workflowId) {
         try {
             return Optional.ofNullable(entityManager.find(WorkflowStep.class, workflowId));
         } catch (Exception e) {
@@ -63,7 +66,10 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public Page<WorkflowStep> listWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable) {
+    public Page<WorkflowStep> listWorkflowStepsForWorkflow(
+        @NotNull UUID workflowId,
+        @NotNull Pageable pageable
+    ) {
         try {
             List<WorkflowStep> steps = entityManager.createQuery(
                "SELECT step FROM WorkflowStep step " +
@@ -78,8 +84,8 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
 
 
             Long total = entityManager.createQuery(
-                "SELECT COUNT(workflow) FROM Workflow workflow " +
-                "WHERE workflow.id = :workflowId",
+                "SELECT COUNT(steps) FROM WorkflowStep steps " +
+                "WHERE steps.workflowId = :workflowId",
                 Long.class
             )
             .setParameter("workflowId", workflowId)
@@ -96,7 +102,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public List<WorkflowStep> updateMany(List<WorkflowStep> updatedWorkflowSteps, UUID workflowId) {
+    public List<WorkflowStep> updateMany(List<WorkflowStep> updatedWorkflowSteps, @NotNull UUID workflowId) {
         if (updatedWorkflowSteps == null || updatedWorkflowSteps.isEmpty()) return List.of();
 
         try {
@@ -104,11 +110,13 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
 
             for (int i = 0; i < updatedWorkflowSteps.size(); i++) {
                 entityManager.merge(updatedWorkflowSteps.get(i));
-                if (i > 0 && i % batchSize == 0) {
+                if ((i + 1) % batchSize == 0) {
                     entityManager.flush();
                     entityManager.clear();
                 }
             }
+            entityManager.flush();
+            entityManager.clear();
             return updatedWorkflowSteps;
         } catch (Exception e) {
             throw new DatabaseException(
@@ -120,7 +128,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public boolean workflowStepExists(UUID workflowId) {
+    public boolean workflowStepExists(@NotNull UUID workflowId) {
         try {
             Long count = entityManager.createQuery(
                 "SELECT COUNT(step) FROM WorkflowStep step WHERE step.workflowId = :workflowId",
