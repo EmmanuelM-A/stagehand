@@ -36,7 +36,12 @@ public class WorkflowService {
         this.workflowStepRepository = workflowStepRepository;
     }
 
-    // TODO: Test repository methods for workflow steps and workflows
+    // TODO: Test service methods
+    // TODO: Test controller methods
+    // TODO: Fix authentication and authorization for workflow endpoints
+    // TODO: Sort test files organize them better
+    // TODO: Add more comprehensive logging
+
 
     @Transactional
     public ViewableWorkflow createWorkflow(CreateWorkflow data, UUID userId) {
@@ -58,20 +63,20 @@ public class WorkflowService {
 
         Workflow workflow = new Workflow(userId, data.name());
 
+        Workflow savedWorkflow = workflowRepository.create(workflow);
+
         List<WorkflowStep> steps = new ArrayList<>();
 
         for(int i = 0; i < data.steps().size(); i++) {
-            var stepRequest = data.steps().get(i);
+            CreateWorkflowStep stepData = data.steps().get(i);
             WorkflowStep step = new WorkflowStep(
-                workflow.getId(),
+                savedWorkflow.getId(),
                 i,
-                stepRequest.stepType(),
-                stepRequest.config()
+                stepData.stepType(),
+                stepData.config()
             );
             steps.add(step);
         }
-
-        Workflow savedWorkflow = workflowRepository.create(workflow);
 
         int stepsSaved = workflowStepRepository.createMany(steps);
 
@@ -172,10 +177,6 @@ public class WorkflowService {
             workflow.setName(data.newName().get());
         }
 
-        if (data.newVersion().isPresent()) {
-            workflow.setVersion(data.newVersion().get());
-        }
-
         Workflow updatedWorkflow = workflowRepository.updateWorkflow(
             workflow, userId
         );
@@ -199,32 +200,31 @@ public class WorkflowService {
 
         verifyUserExists(userId);
 
-        verifyWorkflowExists(workflowId);
+        Workflow workflow = verifyWorkflowExists(workflowId);
+
+        if(!workflow.getUserId().equals(userId)) {
+            throw new ForbiddenException(
+                "User does not have permission to update this workflow's steps",
+                "WORKFLOW_STEPS_UPDATE_DENIED"
+            );
+        }
 
         List<WorkflowStep> updatedSteps = new ArrayList<>();
 
         for(UpdateWorkflowStep step : steps) {
-            Optional<WorkflowStep> stepFound = workflowStepRepository.findWorkflowStepById(step.id());
+            WorkflowStep originalStep = verifyWorkflowStepExists(step.id());
 
-            if (stepFound.isEmpty()) {
+            if(!originalStep.getWorkflowId().equals(workflowId)) {
                 throw new NotFoundException(
-                    "No workflow step found with the provided ID",
-                    "WORKFLOW_STEP_NOT_FOUND"
+                    "Workflow step does not belong to the specified workflow",
+                    "WORKFLOW_STEP_UPDATE_DENIED"
                 );
             }
 
-            WorkflowStep originalStep = stepFound.get();
-
-            // Update fields TODO: Comeback to this!
             originalStep.setStepOrder(step.newStepOrder().orElse(originalStep.getStepOrder()));
             originalStep.setConfig(step.newConfig().orElse(originalStep.getConfig()));
 
             updatedSteps.add(originalStep);
-        }
-
-        if(updatedSteps.isEmpty()) {
-            log.warn("No workflow steps found to update");
-            return List.of();
         }
 
         workflowStepRepository.updateMany(updatedSteps, workflowId);
@@ -272,5 +272,18 @@ public class WorkflowService {
         }
 
         return workflowFound.get();
+    }
+
+    private WorkflowStep verifyWorkflowStepExists(UUID stepId) {
+        Optional<WorkflowStep> stepFound = workflowStepRepository.findWorkflowStepById(stepId);
+
+        if (stepFound.isEmpty()) {
+            throw new NotFoundException(
+                "No workflow step found with the provided ID",
+                "WORKFLOW_STEP_NOT_FOUND"
+            );
+        }
+
+        return stepFound.get();
     }
 }
