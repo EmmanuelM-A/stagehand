@@ -1,5 +1,6 @@
 package com.ema.apigateway.workflow.repositories.custom;
 
+import com.ema.apigateway.exceptions.ApiException;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.apigateway.workflow.entities.Workflow;
@@ -104,16 +105,16 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     public Workflow updateWorkflow(Workflow workflow, UUID userId) {
         try {
             int updated = entityManager.createQuery(
-                "UPDATE Workflow workflow " +
-                    "SET workflow.name = :name, workflow.version = workflow.version + 1 " +
-                    "WHERE workflow.id = :workflowId " +
-                    "AND workflow.userId = :userId " +
-                    "AND workflow.version = :version"
-            ).setParameter("name", workflow.getName())
-             .setParameter("workflowId", workflow.getId())
-             .setParameter("userId", userId)
-             .setParameter("version", workflow.getVersion())
-             .executeUpdate();
+                    "UPDATE Workflow workflow " +
+                        "SET workflow.name = :name, workflow.version = workflow.version + 1 " +
+                        "WHERE workflow.id = :workflowId " +
+                        "AND workflow.userId = :userId " +
+                        "AND workflow.version = :version"
+                ).setParameter("name", workflow.getName())
+                .setParameter("workflowId", workflow.getId())
+                .setParameter("userId", userId)
+                .setParameter("version", workflow.getVersion())
+                .executeUpdate();
 
             if (updated == 0) {
                 throw new ConflictException(
@@ -123,6 +124,8 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
             }
 
             return workflow;
+        } catch (ApiException e) {
+            throw e;
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst updating a workflow",
