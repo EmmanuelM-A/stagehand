@@ -131,16 +131,9 @@ public class WorkflowService {
     public Page<ViewableWorkflowStep> getStepsForWorkflow(UUID workflowId, UUID userId, Pageable pageable) {
         verifyUserExists(userId);
 
-        Optional<Workflow> workflowFound = workflowRepository.findWorkflowById(workflowId);
+        Workflow workflow = verifyWorkflowExists(workflowId);
 
-        if (workflowFound.isEmpty()) {
-            throw new NotFoundException(
-                "No workflow found with the provided ID",
-                "WORKFLOW_NOT_FOUND"
-            );
-        }
-
-        if (!workflowFound.get().getUserId().equals(userId)) {
+        if (!workflow.getUserId().equals(userId)) {
             throw new ForbiddenException(
                 "User does not have permission to access this workflow",
                 "WORKFLOW_ACCESS_DENIED"
@@ -156,46 +149,47 @@ public class WorkflowService {
     }
 
     @Transactional
-    // NOTE: endpoint /workflows/{workflowId}
-    public ViewableWorkflow updateWorkflow(UpdateWorkflowRequest request, Pageable pageable) {
-        if (request == null) {
+    public ViewableWorkflow updateWorkflow(UpdateWorkflow data, UUID userId, UUID workflowId) {
+        if (data == null) {
             throw new BadRequestException(
                 "No workflow data provided",
                 "UPDATE_WORKFLOW_ERROR"
             );
         }
 
-        Workflow workflowFound = workflowRepository.findWorkflowById(request.workflowId());
+        verifyUserExists(userId);
 
-        if (request.newName().isPresent()) {
-            workflowFound.setName(request.newName().get());
+        Workflow workflow = verifyWorkflowExists(workflowId);
+
+        if(!workflow.getUserId().equals(userId)) {
+            throw new ForbiddenException(
+                "User does not have permission to update this workflow",
+                "WORKFLOW_UPDATE_DENIED"
+            );
         }
 
-        if (request.newVersion().isPresent()) {
-            workflowFound.setVersion(request.newVersion().get());
+        if (data.newName().isPresent()) {
+            workflow.setName(data.newName().get());
+        }
+
+        if (data.newVersion().isPresent()) {
+            workflow.setVersion(data.newVersion().get());
         }
 
         Workflow updatedWorkflow = workflowRepository.updateWorkflow(
-            workflowFound
+            workflow, userId
         );
-
-        List<WorkflowStep> steps = workflowStepRepository.findWorkflowStepsForWorkflow(updatedWorkflow.getId(), pageable);
 
         return new ViewableWorkflow(
             updatedWorkflow.getUserId(),
             updatedWorkflow.getName(),
             updatedWorkflow.getCreatedAt(),
-            updatedWorkflow.getVersion(),
-            steps.stream().map(step -> new ViewableWorkflowStep(
-                step.getStepOrder(),
-                step.getStepType()
-            )).toList()
+            updatedWorkflow.getVersion()
         );
     }
 
     @Transactional
-    // NOTE: endpoint PATCH /workflows/{workflowId}/steps
-    public List<WorkflowStep> updateWorkflowSteps(UUID owner, UUID workflowId, List<UpdateWorkflowStep> steps) {
+    public List<WorkflowStep> updateWorkflowSteps(UUID userId, UUID workflowId, List<UpdateWorkflowStep> steps) {
         if (steps == null || steps.isEmpty()) {
             throw new BadRequestException(
                 "No workflow steps provided for update",
@@ -203,7 +197,9 @@ public class WorkflowService {
             );
         }
 
-        Workflow workflowFound = workflowRepository.findWorkflowById(workflowId);
+        verifyUserExists(userId);
+
+        verifyWorkflowExists(workflowId);
 
         List<WorkflowStep> updatedSteps = new ArrayList<>();
 
@@ -219,7 +215,7 @@ public class WorkflowService {
 
             WorkflowStep originalStep = stepFound.get();
 
-            // Update fields
+            // Update fields TODO: Comeback to this!
             originalStep.setStepOrder(step.newStepOrder().orElse(originalStep.getStepOrder()));
             originalStep.setConfig(step.newConfig().orElse(originalStep.getConfig()));
 
@@ -231,18 +227,28 @@ public class WorkflowService {
             return List.of();
         }
 
-        workflowStepRepository.updateMany(updatedSteps);
+        workflowStepRepository.updateMany(updatedSteps, workflowId);
+
         return updatedSteps;
     }
 
     @Transactional
-    // NOTE: endpoint DELETE /workflows/{workflowId}
     public void deleteWorkflow(UUID workflowId, UUID userId) {
-        // The delete operation validates the workflow existence and user ownership before deletion
+        verifyUserExists(userId);
+
+        Workflow workflow = verifyWorkflowExists(workflowId);
+
+        if (!workflow.getUserId().equals(userId)) {
+            throw new ForbiddenException(
+                "User does not have permission to delete this workflow",
+                "WORKFLOW_DELETE_DENIED"
+            );
+        }
+
         workflowRepository.deleteWorkflowById(workflowId);
     }
 
-    private User verifyUserExists(UUID userId) {
+    private void verifyUserExists(UUID userId) {
         Optional<User> userFound = userRepository.findUserById(userId);
 
         if (userFound.isEmpty()) {
@@ -252,6 +258,19 @@ public class WorkflowService {
             );
         }
 
-        return userFound.get();
+        // If the user is found, we don't need to return it since we're only checking existence
+    }
+
+    private Workflow verifyWorkflowExists(UUID workflowId) {
+        Optional<Workflow> workflowFound = workflowRepository.findWorkflowById(workflowId);
+
+        if (workflowFound.isEmpty()) {
+            throw new NotFoundException(
+                "No workflow found with the provided ID",
+                "WORKFLOW_NOT_FOUND"
+            );
+        }
+
+        return workflowFound.get();
     }
 }

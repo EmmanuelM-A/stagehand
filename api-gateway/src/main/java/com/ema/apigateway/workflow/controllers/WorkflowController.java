@@ -3,9 +3,8 @@ package com.ema.apigateway.workflow.controllers;
 import com.ema.apigateway.auth.domain.AuthenticatedUser;
 import com.ema.apigateway.responses.ApiResponse;
 import com.ema.apigateway.responses.SuccessResponse;
-import com.ema.apigateway.workflow.dto.CreateWorkflow;
-import com.ema.apigateway.workflow.dto.ViewableWorkflow;
-import com.ema.apigateway.workflow.dto.ViewableWorkflowStep;
+import com.ema.apigateway.workflow.dto.*;
+import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.apigateway.workflow.services.WorkflowService;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -95,12 +95,50 @@ public class WorkflowController {
     }
 
     @PatchMapping("/{workflowId}")
-    public SuccessResponse<Void> updateWorkflow() { return null; }
+    public ResponseEntity<SuccessResponse<ViewableWorkflow>> updateWorkflow(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+        @PathVariable String workflowId,
+        @Valid @RequestBody UpdateWorkflow body
+    ) {
+        ViewableWorkflow updatedWorkflow = workflowService.updateWorkflow(
+            body, authenticatedUser.userId(), UUID.fromString(workflowId)
+        );
+
+        return ApiResponse.success(
+            HttpStatus.OK,
+            "Workflow updated successfully",
+            updatedWorkflow
+        );
+    }
 
     @PatchMapping("/{workflowId}/steps")
-    public SuccessResponse<Void> updateWorkflowSteps() { return null; }
+    public ResponseEntity<SuccessResponse<List<WorkflowStep>>> updateWorkflowSteps(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+        @PathVariable String workflowId,
+        @Valid @RequestBody List<UpdateWorkflowStep> body
+    ) {
+        List<WorkflowStep> updatedSteps = workflowService.updateWorkflowSteps(
+            authenticatedUser.userId(), UUID.fromString(workflowId), body
+        );
+
+        return ApiResponse.success(
+            HttpStatus.OK,
+            "Workflow steps updated successfully",
+            updatedSteps
+        );
+    }
 
     @DeleteMapping("/{workflowId}")
-    public SuccessResponse<Void> deleteWorkflow() { return null; }
+    public ResponseEntity<SuccessResponse<Void>> deleteWorkflow(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+        @PathVariable String workflowId
+    ) {
+        workflowService.deleteWorkflow(UUID.fromString(workflowId), authenticatedUser.userId());
+
+        return ApiResponse.success(
+            HttpStatus.NO_CONTENT,
+            "Workflow deleted successfully"
+        );
+    }
 
 }
