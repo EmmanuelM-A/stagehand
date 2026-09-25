@@ -139,9 +139,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void find_workflow_should_throw_exception_for_invalid_id() {
-        assertThrows(DatabaseException.class, () -> {
-            workflowRepository.findWorkflowById(null);
-        });
+        assertThrows(DatabaseException.class, () -> workflowRepository.findWorkflowById(null));
     }
 
     // ///////////////////////////////// listWorkflowsForUser /////////////////////////////////
@@ -368,9 +366,7 @@ class WorkflowRepositoryTest {
         Workflow staleUpdate = loadDetached(seeded.getId());
         staleUpdate.setVersion(staleUpdate.getVersion() + 5);
 
-        assertThrows(ConflictException.class, () -> {
-            workflowRepository.updateWorkflow(staleUpdate, userId);
-        });
+        assertThrows(ConflictException.class, () -> workflowRepository.updateWorkflow(staleUpdate, userId));
     }
 
     @Test
@@ -384,9 +380,7 @@ class WorkflowRepositoryTest {
         Workflow toUpdate = loadDetached(seeded.getId());
         toUpdate.setName("Changed Name");
 
-        assertThrows(ConflictException.class, () -> {
-            workflowRepository.updateWorkflow(toUpdate, otherUserId);
-        });
+        assertThrows(ConflictException.class, () -> workflowRepository.updateWorkflow(toUpdate, otherUserId));
     }
 
     @Test
@@ -418,9 +412,7 @@ class WorkflowRepositoryTest {
 
         Workflow toUpdate = buildWorkflowWithId(userId, UUID.randomUUID());
 
-        assertThrows(ConflictException.class, () -> {
-            workflowRepository.updateWorkflow(toUpdate, userId);
-        });
+        assertThrows(ConflictException.class, () -> workflowRepository.updateWorkflow(toUpdate, userId));
     }
 
     @Test
