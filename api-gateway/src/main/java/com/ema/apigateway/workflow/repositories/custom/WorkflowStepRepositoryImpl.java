@@ -108,8 +108,11 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
         try {
             int batchSize = repositorySettings.bulkUpdateBatchSize();
 
+            List<WorkflowStep> updatedSteps = new ArrayList<>();
+
             for (int i = 0; i < updatedWorkflowSteps.size(); i++) {
-                entityManager.merge(updatedWorkflowSteps.get(i));
+                WorkflowStep updatedStep = entityManager.merge(updatedWorkflowSteps.get(i));
+                updatedSteps.add(updatedStep);
                 if ((i + 1) % batchSize == 0) {
                     entityManager.flush();
                     entityManager.clear();
@@ -117,7 +120,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
             }
             entityManager.flush();
             entityManager.clear();
-            return updatedWorkflowSteps;
+            return updatedSteps;
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst updating workflow steps",

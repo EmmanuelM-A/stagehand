@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -102,6 +103,7 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Workflow updateWorkflow(Workflow workflow, UUID userId) {
         try {
             int updated = entityManager.createQuery(
@@ -123,7 +125,16 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
                 );
             }
 
-            return workflow;
+            Workflow updatedWorkflow = entityManager.find(Workflow.class, workflow.getId());
+
+            if (updatedWorkflow == null) {
+                throw new DatabaseException(
+                    "Workflow update failed, workflow not found after update",
+                    "WORKFLOW_UPDATE_NOT_FOUND"
+                );
+            }
+
+            return updatedWorkflow;
         } catch (ApiException e) {
             throw e;
         } catch (Exception e) {
