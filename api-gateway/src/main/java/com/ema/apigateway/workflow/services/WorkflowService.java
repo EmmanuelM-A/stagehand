@@ -83,6 +83,7 @@ public class WorkflowService {
         log.debug("The workflow '{}' has been created with {} steps", savedWorkflow.getName(), stepsSaved);
 
         return new ViewableWorkflow(
+            savedWorkflow.getId(),
             savedWorkflow.getUserId(),
             savedWorkflow.getName(),
             savedWorkflow.getCreatedAt(),
@@ -112,6 +113,7 @@ public class WorkflowService {
         }
 
         return new ViewableWorkflow(
+            workflow.getId(),
             workflow.getUserId(),
             workflow.getName(),
             workflow.getCreatedAt(),
@@ -125,6 +127,7 @@ public class WorkflowService {
         Page<Workflow> workflows = workflowRepository.listWorkflowsForUser(userId, pageable);
 
         return workflows.map(workflow -> new ViewableWorkflow(
+            workflow.getId(),
             workflow.getUserId(),
             workflow.getName(),
             workflow.getCreatedAt(),
@@ -182,6 +185,7 @@ public class WorkflowService {
         );
 
         return new ViewableWorkflow(
+            updatedWorkflow.getId(),
             updatedWorkflow.getUserId(),
             updatedWorkflow.getName(),
             updatedWorkflow.getCreatedAt(),
