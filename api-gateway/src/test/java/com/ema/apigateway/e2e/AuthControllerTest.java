@@ -1,4 +1,4 @@
-package com.ema.apigateway.auth.e2e.controllers;
+package com.ema.apigateway.e2e;
 
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
 import com.ema.apigateway.auth.entities.RefreshToken;
