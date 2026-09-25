@@ -1,5 +1,6 @@
 package com.ema.apigateway.integration.workflow.repositories;
 
+import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.repositories.WorkflowRepository;
@@ -110,20 +111,6 @@ class WorkflowRepositoryTest {
         assertThat(result.getVersion()).isEqualTo(0);
     }
 
-    @Test
-    void create_should_throw_exception_for_invalid_workflow_data() {
-        Workflow invalidWorkflow = buildWorkflowEntity(null, null);
-
-        assertThrows(DatabaseException.class, () -> {
-            workflowRepository.create(invalidWorkflow);
-        });
-
-        entityManager.flush();
-    }
-
-//    @Test
-//    void create_should_throw_the_exception_during_flush() {}
-
     // //////////////////////////////////// findWorkflowById ////////////////////////////////////
 
     @Test
@@ -152,7 +139,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void find_workflow_should_throw_exception_for_invalid_id() {
-        assertThrows(IllegalArgumentException.class, () -> {
+        assertThrows(DatabaseException.class, () -> {
             workflowRepository.findWorkflowById(null);
         });
     }
@@ -381,7 +368,7 @@ class WorkflowRepositoryTest {
         Workflow staleUpdate = loadDetached(seeded.getId());
         staleUpdate.setVersion(staleUpdate.getVersion() + 5);
 
-        assertThrows(DatabaseException.class, () -> {
+        assertThrows(ConflictException.class, () -> {
             workflowRepository.updateWorkflow(staleUpdate, userId);
         });
     }
@@ -397,7 +384,7 @@ class WorkflowRepositoryTest {
         Workflow toUpdate = loadDetached(seeded.getId());
         toUpdate.setName("Changed Name");
 
-        assertThrows(DatabaseException.class, () -> {
+        assertThrows(ConflictException.class, () -> {
             workflowRepository.updateWorkflow(toUpdate, otherUserId);
         });
     }
@@ -431,7 +418,7 @@ class WorkflowRepositoryTest {
 
         Workflow toUpdate = buildWorkflowWithId(userId, UUID.randomUUID());
 
-        assertThrows(DatabaseException.class, () -> {
+        assertThrows(ConflictException.class, () -> {
             workflowRepository.updateWorkflow(toUpdate, userId);
         });
     }

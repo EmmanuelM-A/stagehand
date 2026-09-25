@@ -118,7 +118,7 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
 
             if (updated == 0) {
                 throw new ConflictException(
-                    "Workflow update failed due to version mismatch",
+                    "Workflow update failed due field mismatch or workflow not found",
                     "WORKFLOW_UPDATE_CONFLICT"
                 );
             }
