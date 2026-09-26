@@ -27,7 +27,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public int createMany(@NotNull List<WorkflowStep> workflowSteps) {
+    public int createMany(List<WorkflowStep> workflowSteps) {
         if (workflowSteps == null || workflowSteps.isEmpty()) return 0;
 
         int batchSize = repositorySettings.bulkInsertionBatchSize();
@@ -144,6 +144,22 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
             throw new DatabaseException(
                 "An error occurred whilst checking for the existence of a workflow step",
                 "EXISTENCE_CHECK_ERROR",
+                e
+            );
+        }
+    }
+
+    @Override
+    public void deleteWorkflowStepsForWorkflow(@NotNull UUID workflowId) {
+        try {
+            entityManager.createQuery(
+                "DELETE FROM WorkflowStep step WHERE step.workflowId = :workflowId"
+            ).setParameter("workflowId", workflowId)
+            .executeUpdate();
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst deleting workflow steps",
+                "ERROR_DELETING_WORKFLOW_STEPS",
                 e
             );
         }

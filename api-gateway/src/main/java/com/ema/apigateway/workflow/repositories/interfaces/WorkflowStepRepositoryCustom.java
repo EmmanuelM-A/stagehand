@@ -48,4 +48,6 @@ public interface WorkflowStepRepositoryCustom {
      * @return True if at least one WorkflowStep exists for the specified Workflow ID, false otherwise.
      */
     boolean workflowStepExists(UUID workflowId);
+
+    void deleteWorkflowStepsForWorkflow(UUID workflowId);
 }
