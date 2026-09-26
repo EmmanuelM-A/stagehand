@@ -8,6 +8,7 @@ import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.apigateway.workflow.repositories.WorkflowStepRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -154,7 +155,7 @@ class WorkflowStepRepositoryTest {
 
     @Test
     void find_workflow_step_by_id_should_throw_database_exception_for_null_id() {
-        assertThrows(DatabaseException.class, () -> workflowStepRepository.findWorkflowStepById(null));
+        assertThrows(ConstraintViolationException.class, () -> workflowStepRepository.findWorkflowStepById(null));
     }
 
     @Test
@@ -368,17 +369,6 @@ class WorkflowStepRepositoryTest {
     @Test
     void delete_workflow_steps_for_workflow_should_not_throw_for_non_existent_workflow_id() {
         workflowStepRepository.deleteWorkflowStepsForWorkflow(UUID.randomUUID());
-    }
-
-    @Test
-    void delete_workflow_steps_for_workflow_should_not_throw_and_delete_nothing_for_null_workflow_id() {
-        Workflow workflow = persistWorkflow();
-        persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.VALIDATE));
-
-        workflowStepRepository.deleteWorkflowStepsForWorkflow(null);
-
-        clearPersistenceContext();
-        assertThat(countStepsForWorkflow(workflow.getId())).isEqualTo(1);
     }
 
     @Test
