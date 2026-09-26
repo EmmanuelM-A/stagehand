@@ -249,6 +249,7 @@ public class WorkflowService {
             );
         }
 
+        workflowStepRepository.deleteWorkflowStepsForWorkflow(workflowId);
         workflowRepository.deleteWorkflowById(workflowId);
     }
 
