@@ -107,7 +107,7 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public Workflow updateWorkflow(Workflow workflow, UUID userId) {
         try {
             int updated = entityManager.createQuery(

@@ -1,11 +1,11 @@
 package com.ema.apigateway.integration.workflow.repositories;
 
 import com.ema.apigateway.exceptions.ConflictException;
-import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.repositories.WorkflowRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -139,7 +139,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void find_workflow_should_throw_exception_for_invalid_id() {
-        assertThrows(DatabaseException.class, () -> workflowRepository.findWorkflowById(null));
+        assertThrows(ConstraintViolationException.class, () -> workflowRepository.findWorkflowById(null));
     }
 
     // ///////////////////////////////// listWorkflowsForUser /////////////////////////////////
@@ -328,12 +328,13 @@ class WorkflowRepositoryTest {
         Workflow toUpdate = loadDetached(seeded.getId());
         toUpdate.setName("New Name");
 
-        workflowRepository.updateWorkflow(toUpdate, userId);
+        workflowRepository.updateWorkflow(toUpdate, seeded.getUserId());
 
         clearPersistenceContext();
 
         Workflow fromDb = entityManager.find(Workflow.class, seeded.getId());
         assertThat(fromDb.getName()).isEqualTo("New Name");
+        assertThat(fromDb.getVersion()).isEqualTo(seededVersion + 1);
         assertThat(seededVersion).isEqualTo(0); // sanity check the assumed starting version
     }
 
@@ -347,7 +348,6 @@ class WorkflowRepositoryTest {
 
         Workflow toUpdate = loadDetached(seeded.getId());
         toUpdate.setName("New Name");
-
         workflowRepository.updateWorkflow(toUpdate, userId);
 
         clearPersistenceContext();
