@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
@@ -20,7 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-@Transactional
+@Validated
 public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     @PersistenceContext
     private EntityManager entityManager;
@@ -87,7 +88,6 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     }
 
     @Override
-    @Transactional
     public boolean deleteWorkflowById(UUID workflowId) {
         try {
             int deleted = entityManager.createQuery(
