@@ -36,7 +36,6 @@ public class WorkflowService {
         this.workflowStepRepository = workflowStepRepository;
     }
 
-    // TODO: Test service methods
     // TODO: Test controller methods
     // TODO: Fix authentication and authorization for workflow endpoints
     // TODO: Sort test files organize them better
