@@ -330,6 +330,58 @@ class WorkflowStepRepositoryTest {
     }
 
     @Test
+    void delete_workflow_steps_for_workflow_should_remove_all_steps_for_workflow() {
+        Workflow workflow = persistWorkflow();
+        persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.VALIDATE));
+        persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 2, StepType.TRANSFORM));
+
+        workflowStepRepository.deleteWorkflowStepsForWorkflow(workflow.getId());
+
+        clearPersistenceContext();
+        assertThat(countStepsForWorkflow(workflow.getId())).isEqualTo(0);
+    }
+
+    @Test
+    void delete_workflow_steps_for_workflow_should_not_affect_other_workflows_steps() {
+        Workflow workflowA = persistWorkflow();
+        Workflow workflowB = persistWorkflow();
+        persistAndFlush(buildWorkflowStepEntity(workflowA.getId(), 1, StepType.VALIDATE));
+        persistAndFlush(buildWorkflowStepEntity(workflowB.getId(), 1, StepType.VALIDATE));
+        persistAndFlush(buildWorkflowStepEntity(workflowB.getId(), 2, StepType.TRANSFORM));
+
+        workflowStepRepository.deleteWorkflowStepsForWorkflow(workflowA.getId());
+
+        clearPersistenceContext();
+        assertThat(countStepsForWorkflow(workflowA.getId())).isEqualTo(0);
+        assertThat(countStepsForWorkflow(workflowB.getId())).isEqualTo(2);
+    }
+
+    @Test
+    void delete_workflow_steps_for_workflow_should_not_throw_when_workflow_has_no_steps() {
+        Workflow workflow = persistWorkflow();
+
+        workflowStepRepository.deleteWorkflowStepsForWorkflow(workflow.getId());
+
+        assertThat(countStepsForWorkflow(workflow.getId())).isEqualTo(0);
+    }
+
+    @Test
+    void delete_workflow_steps_for_workflow_should_not_throw_for_non_existent_workflow_id() {
+        workflowStepRepository.deleteWorkflowStepsForWorkflow(UUID.randomUUID());
+    }
+
+    @Test
+    void delete_workflow_steps_for_workflow_should_not_throw_and_delete_nothing_for_null_workflow_id() {
+        Workflow workflow = persistWorkflow();
+        persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.VALIDATE));
+
+        workflowStepRepository.deleteWorkflowStepsForWorkflow(null);
+
+        clearPersistenceContext();
+        assertThat(countStepsForWorkflow(workflow.getId())).isEqualTo(1);
+    }
+
+    @Test
     void workflow_step_exists_should_return_true_when_steps_exist() {
         Workflow workflow = persistWorkflow();
         persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.VALIDATE));

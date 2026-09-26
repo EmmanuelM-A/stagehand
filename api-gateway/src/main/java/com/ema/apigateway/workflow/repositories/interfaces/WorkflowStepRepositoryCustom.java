@@ -1,6 +1,7 @@
 package com.ema.apigateway.workflow.repositories.interfaces;
 
 import com.ema.apigateway.workflow.entities.WorkflowStep;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -24,7 +25,7 @@ public interface WorkflowStepRepositoryCustom {
      * @param workflowId The UUID of the WorkflowStep to be retrieved.
      * @return The WorkflowStep entity if found, or null if not found.
      */
-    Optional<WorkflowStep> findWorkflowStepById(UUID workflowId);
+    Optional<WorkflowStep> findWorkflowStepById(@NotNull UUID workflowId);
 
     /**
      * Finds WorkflowStep entities associated with a specific Workflow ID.
@@ -32,7 +33,7 @@ public interface WorkflowStepRepositoryCustom {
      * @param pageable Pageable object for pagination and sorting.
      * @return List of paginated WorkflowStep entities associated with the specified Workflow ID.
      */
-    Page<WorkflowStep> listWorkflowStepsForWorkflow(UUID workflowId, Pageable pageable);
+    Page<WorkflowStep> listWorkflowStepsForWorkflow(@NotNull UUID workflowId, @NotNull Pageable pageable);
 
     /**
      * Updates multiple WorkflowStep entities in the database.
@@ -40,14 +41,18 @@ public interface WorkflowStepRepositoryCustom {
      * @param workflowId The UUID of the Workflow to which the steps belong.
      * @return The list of updated WorkflowStep entities.
      */
-    List<WorkflowStep> updateMany(List<WorkflowStep> updatedWorkflowSteps, UUID workflowId);
+    List<WorkflowStep> updateMany(List<WorkflowStep> updatedWorkflowSteps, @NotNull UUID workflowId);
 
     /**
      * Checks if any WorkflowStep exists for a given Workflow ID.
      * @param workflowId The UUID of the Workflow to check for existing steps.
      * @return True if at least one WorkflowStep exists for the specified Workflow ID, false otherwise.
      */
-    boolean workflowStepExists(UUID workflowId);
+    boolean workflowStepExists(@NotNull UUID workflowId);
 
-    void deleteWorkflowStepsForWorkflow(UUID workflowId);
+    /**
+     * Deletes all WorkflowStep entities associated with a specific Workflow ID.
+     * @param workflowId The UUID of the Workflow whose steps are to be deleted.
+     */
+    void deleteWorkflowStepsForWorkflow(@NotNull UUID workflowId);
 }
