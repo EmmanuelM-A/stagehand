@@ -43,7 +43,11 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     @Override
     public Optional<Workflow> findWorkflowById(UUID workflowId) {
         try {
-            return Optional.ofNullable(entityManager.find(Workflow.class, workflowId));
+            Workflow workflow = entityManager.find(Workflow.class, workflowId);
+            if (workflow != null) {
+                entityManager.detach(workflow);
+            }
+            return Optional.ofNullable(workflow);
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a workflow by ID",
