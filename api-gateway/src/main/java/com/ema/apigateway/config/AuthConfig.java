@@ -37,16 +37,18 @@ public class AuthConfig {
                 sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .authorizeHttpRequests(auth -> auth
-                // TODO: Add more public endpoints here
+                // Public routes
                 .requestMatchers(
                     "/api/v1/auth/register",
-                    "/api/v1/auth/login",
-                    "/api/v1/auth/logout", // FIXME: Move this to a protected endpoint
-                    "/api/v1/auth/refresh-token" // FIXME: Move this to a protected endpoint
+                    "/api/v1/auth/login"
                 ).permitAll()
+
+                // Admin-only routes
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().authenticated()
-                // Add workflow endpoints As protected endpoints
+
+                // Everything else requires authentication
+                .anyRequest()
+                    .authenticated()
             )
             .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
