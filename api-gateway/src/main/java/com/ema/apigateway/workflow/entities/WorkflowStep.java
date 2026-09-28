@@ -31,6 +31,7 @@ public class WorkflowStep {
     @Setter
     private int stepOrder;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "step_type", nullable = false)
     private StepType stepType;
 
