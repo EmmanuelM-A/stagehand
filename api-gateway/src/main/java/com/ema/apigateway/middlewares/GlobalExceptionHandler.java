@@ -33,14 +33,10 @@ public class GlobalExceptionHandler {
     // /////////////////////////////// MAIN EXCEPTION HANDLERS ///////////////////////////////
 
     @ExceptionHandler(ApiException.class)
-    public ResponseEntity<ErrorResponse> handleApiExceptions(ApiException exception, HttpServletRequest request) {
-        ErrorResponse response = ApiResponse.error(
-            exception.getMessage(),
-            exception.getErrorCode(),
-            exception.getDetails(),
-            isDevelopment() ? stackTraceOf(exception) : null
-        );
-
+    public ResponseEntity<ErrorResponse> handleApiExceptions(
+        ApiException exception,
+        HttpServletRequest request
+    ) {
         HttpHeaders headers = exception.getHeaders() != null ? exception.getHeaders() : new HttpHeaders();
 
         if (exception.getStatusCode().is4xxClientError()) {
@@ -63,18 +59,21 @@ public class GlobalExceptionHandler {
             );
         }
 
-        return ResponseEntity.status(exception.getStatusCode()).headers(headers).body(response);
+        return ApiResponse.error(
+            exception.getStatusCode(),
+            exception.getMessage(),
+            exception.getErrorCode(),
+            exception.getDetails(),
+            isDevelopment() ? stackTraceOf(exception) : null,
+            headers
+        );
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ErrorResponse> handleResponseStatusExceptions(ResponseStatusException exception, HttpServletRequest request) {
-        ErrorResponse response = ApiResponse.error(
-            exception.getMessage(),
-            "HTTP_EXCEPTION",
-            Map.of("detail", String.valueOf(exception.getReason())),
-            isDevelopment() ? stackTraceOf(exception) : null
-        );
-
+    public ResponseEntity<ErrorResponse> handleResponseStatusExceptions(
+        ResponseStatusException exception,
+        HttpServletRequest request
+    ) {
         log.warn(
             "ResponseStatusException[path: {}, statusCode: {}, reason: {}]",
             request.getRequestURI(),
@@ -82,7 +81,13 @@ public class GlobalExceptionHandler {
             exception.getReason()
         );
 
-        return ResponseEntity.status(exception.getStatusCode()).body(response);
+        return ApiResponse.error(
+            (HttpStatus) exception.getStatusCode(),
+            exception.getReason() != null ? exception.getReason() : "HTTP Exception occurred",
+            "HTTP_EXCEPTION",
+            Map.of("detail", String.valueOf(exception.getReason())),
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
     }
 
     @ExceptionHandler(Exception.class)
@@ -93,16 +98,16 @@ public class GlobalExceptionHandler {
         String errorMsg = (exception.getMessage() != null && !exception.getMessage().isBlank())
             ? exception.getMessage()
             : "An unexpected error occurred";
-        ErrorResponse response = ApiResponse.error(
+
+        log.error("UnhandledException | path: {}", request.getRequestURI(), exception);
+
+        return ApiResponse.error(
+            HttpStatus.INTERNAL_SERVER_ERROR,
             errorMsg,
-            "INTERNAL_SERVER_ERROR",
+            "UNHANDLED_EXCEPTION",
             null,
             isDevelopment() ? stackTraceOf(exception) : null
         );
-
-        log.error("UnhandledException[path: {}]", request.getRequestURI(), exception);
-
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }
 
     // /////////////////////////////// SPECIFIC EXCEPTION HANDLERS ///////////////////////////////
@@ -118,14 +123,13 @@ public class GlobalExceptionHandler {
             fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
 
-        ErrorResponse response = ApiResponse.error(
+        return ApiResponse.error(
+            HttpStatus.UNPROCESSABLE_CONTENT,
             "Validation failed for the request",
             "VALIDATION_ERROR",
             fieldErrors,
             isDevelopment() ? stackTraceOf(exception) : null
         );
-
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(response);
     }
 
     // /////////////////////////////// HELPER FUNCTIONS ///////////////////////////////
