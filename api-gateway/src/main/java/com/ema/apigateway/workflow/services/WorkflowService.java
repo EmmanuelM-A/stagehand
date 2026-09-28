@@ -36,12 +36,6 @@ public class WorkflowService {
         this.workflowStepRepository = workflowStepRepository;
     }
 
-    // TODO: Test controller methods
-    // TODO: Fix authentication and authorization for workflow endpoints
-    // TODO: Sort test files organize them better
-    // TODO: Add more comprehensive logging
-
-
     @Transactional
     public ViewableWorkflow createWorkflow(CreateWorkflow data, UUID userId) {
         if (data == null) {
