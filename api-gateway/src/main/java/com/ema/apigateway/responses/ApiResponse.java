@@ -1,5 +1,6 @@
 package com.ema.apigateway.responses;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -36,11 +37,22 @@ public class ApiResponse {
         String message,
         String errorCode,
         Map<String, String> details,
-        String stackTrace
+        String stackTrace,
+        HttpHeaders headers
     ) {
         ErrorInfo errorInfo = new ErrorInfo(errorCode, details, stackTrace);
         ErrorResponse response = new ErrorResponse(false, Instant.now(), message, errorInfo);
-        return ResponseEntity.status(status).body(response);
+        return ResponseEntity.status(status).headers(headers).body(response);
+    }
+
+    public static <T> ResponseEntity<ErrorResponse> error(
+        HttpStatus status,
+        String message,
+        String errorCode,
+        Map<String, String> details,
+        String stackTrace
+    ) {
+        return ApiResponse.error(status, message, errorCode, details, stackTrace, null);
     }
 
     public static <T> ResponseEntity<ErrorResponse> error(
