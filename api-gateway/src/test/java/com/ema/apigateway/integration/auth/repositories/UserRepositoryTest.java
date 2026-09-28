@@ -1,4 +1,4 @@
-package com.ema.apigateway.auth.integration.repositories;
+package com.ema.apigateway.integration.auth.repositories;
 
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.auth.entities.User;

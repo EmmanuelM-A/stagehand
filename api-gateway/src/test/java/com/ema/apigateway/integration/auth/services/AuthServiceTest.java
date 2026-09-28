@@ -1,4 +1,4 @@
-package com.ema.apigateway.auth.integration.services;
+package com.ema.apigateway.integration.auth.services;
 
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
 import com.ema.apigateway.auth.domain.GeneratedToken;
