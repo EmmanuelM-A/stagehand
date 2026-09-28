@@ -1,5 +1,6 @@
 package com.ema.apigateway.auth.controllers;
 
+import com.ema.apigateway.auth.domain.AuthenticatedUser;
 import com.ema.apigateway.auth.domain.CookieConfig;
 import com.ema.apigateway.auth.domain.RefreshedTokens;
 import com.ema.apigateway.auth.domain.ResultOfLogin;
@@ -17,6 +18,7 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
@@ -43,25 +45,27 @@ public class AuthController {
         this.serverSettings = serverSettings;
     }
 
-    // REFACTOR/FIXME: Use the ResponseEntity for all responses to have consistent status codes and headers
-
     @PostMapping("/register")
-    public ResponseEntity<SuccessResponse<ViewableUser>> register(@Valid @RequestBody RegisterRequest request) {
-        ViewableUser registeredUser = authService.register(request);
+    public ResponseEntity<SuccessResponse<ViewableUser>> register(
+        @Valid @RequestBody RegisterUser body
+    ) {
+        ViewableUser registeredUser = authService.register(body);
 
-        SuccessResponse<ViewableUser> response = ApiResponse.success(
-            "User registration successful", registeredUser
+        log.info("New user registered with the email: '{}'", registeredUser.email());
+
+        return ApiResponse.success(
+            HttpStatus.CREATED,
+            "User registration successful",
+            registeredUser
         );
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/login")
-    public SuccessResponse<LoginResponse> login(
-        @Valid @RequestBody LoginRequest request,
+    public ResponseEntity<SuccessResponse<LoginResponse>> login(
+        @Valid @RequestBody LoginUser body,
         HttpServletResponse response
     ) {
-        ResultOfLogin result = authService.login(request);
+        ResultOfLogin result = authService.login(body);
 
         cookieService.setCookie(
             serverSettings.refreshCookieName(),
@@ -74,14 +78,18 @@ public class AuthController {
             )
         );
 
+        log.info("The user '{}' logged in successfully", result.user().email());
+
         return ApiResponse.success(
+            HttpStatus.OK,
             "Login successful",
             new LoginResponse(result.user(), result.accessToken())
         );
     }
 
     @PostMapping("/logout")
-    public SuccessResponse<Void> logout(
+    public ResponseEntity<SuccessResponse<Void>> logout(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
         HttpServletRequest request,
         HttpServletResponse response
     ) {
@@ -91,8 +99,7 @@ public class AuthController {
         );
 
         if(refreshToken.isEmpty()) {
-            log.debug("Logout called with empty refresh token");
-            return ApiResponse.success("User is already logged out");
+            throw new UnauthorizedException("Refresh token is required", "MISSING_REFRESH_TOKEN");
         }
 
         authService.logout(refreshToken.get());
@@ -107,11 +114,16 @@ public class AuthController {
             )
         );
 
-        return ApiResponse.success("Logout successful");
+        log.info("The user '{}' has logged out", authenticatedUser.email());
+
+        return ApiResponse.success(
+            HttpStatus.OK,
+            "Logout successful"
+        );
     }
 
     @PostMapping("/refresh-token")
-    public SuccessResponse<RefreshResponse> refreshToken(
+    public ResponseEntity<SuccessResponse<RefreshResponse>> refreshToken(
         HttpServletRequest request,
         HttpServletResponse response
     ) {
@@ -137,8 +149,11 @@ public class AuthController {
             )
         );
 
+        log.info("Access token have been refresh for the user");
+
         return ApiResponse.success(
-            "Tokens refreshed successfully",
+            HttpStatus.OK,
+            "Access token refreshed successfully",
             new RefreshResponse(refreshedTokens.accessToken())
         );
     }
