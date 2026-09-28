@@ -23,10 +23,6 @@ public class ApiResponse {
         return ResponseEntity.status(status).body(response);
     }
 
-    public static <T> SuccessResponse<T> success(String message, T data) {
-        return new SuccessResponse<>(true, Instant.now(), message, data);
-    }
-
     public static <T> ResponseEntity<SuccessResponse<T>> success(
         HttpStatus status,
         String message
@@ -35,34 +31,32 @@ public class ApiResponse {
         return ResponseEntity.status(status).body(response);
     }
 
-    public static <T> SuccessResponse<T> success(String message) {
-        return success(message, null);
+    public static <T> ResponseEntity<ErrorResponse> error(
+        HttpStatus status,
+        String message,
+        String errorCode,
+        Map<String, String> details,
+        String stackTrace
+    ) {
+        ErrorInfo errorInfo = new ErrorInfo(errorCode, details, stackTrace);
+        ErrorResponse response = new ErrorResponse(false, Instant.now(), message, errorInfo);
+        return ResponseEntity.status(status).body(response);
     }
 
-    public static ErrorResponse error(
-            String message,
-            String errorCode,
-            Map<String, String> details,
-            String stackTrace
+    public static <T> ResponseEntity<ErrorResponse> error(
+        HttpStatus status,
+        String message,
+        String errorCode,
+        Map<String, String> details
     ) {
-        ErrorInfo error = new ErrorInfo(errorCode, details, stackTrace);
-        return new ErrorResponse(false, Instant.now(), message, error);
+        return ApiResponse.error(status, message, errorCode, details, null);
     }
 
-    public static ErrorResponse error(
-            String message,
-            String errorCode,
-            Map<String, String> details
+    public static <T> ResponseEntity<ErrorResponse> error(
+        HttpStatus status,
+        String message,
+        String errorCode
     ) {
-        ErrorInfo error = new ErrorInfo(errorCode, details, null);
-        return new ErrorResponse(false, Instant.now(), message, error);
-    }
-
-    public static ErrorResponse error(
-            String message,
-            String errorCode
-    ) {
-        ErrorInfo error = new ErrorInfo(errorCode, null, null);
-        return new ErrorResponse(false, Instant.now(), message, error);
+        return ApiResponse.error(status, message, errorCode, null, null);
     }
 }
