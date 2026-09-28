@@ -40,10 +40,7 @@ class AuthControllerTest {
     private static final String PASSWORD = "P@ssword123";
     private static final String COOKIE = "stagehand_refresh_token";
     private static final String COOKIE_PATH = "/api/v1/auth";
-
-    // Any path covered by anyRequest().authenticated(). Change if yours differs.
-    // private static final String PROTECTED_PATH = "/api/v1/workflows";
-    // TODO: Once you have setup a protected route, include these tests
+    private static final String PROTECTED_ENDPOINT = "/api/v1/auth/logout";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private RefreshTokenRepository refreshTokenRepository;
@@ -98,6 +95,14 @@ class AuthControllerTest {
 
     private String accessTokenFrom(MvcResult result) throws Exception {
         return JsonPath.read(result.getResponse().getContentAsString(), "$.data.accessToken");
+    }
+
+    private String authHeaderFor(MvcResult result) throws Exception {
+        return "Bearer " + accessTokenFrom(result);
+    }
+
+    private String malformedBearerHeader() {
+        return "Bearer " + "malformed-token";
     }
 
     private Optional<RefreshToken> storedTokenFor(String rawRefreshToken) {
@@ -168,7 +173,9 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body("e2e-dup@example.com", PASSWORD)))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("USER_ALREADY_EXISTS"));
     }
 
     @Test
@@ -240,7 +247,9 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body("e2e-badpw@example.com", "wrong-password")))
-            .andExpect(status().isUnauthorized());
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
     }
 
     @Test
@@ -253,48 +262,58 @@ class AuthControllerTest {
 
     // PROTECTED ROUTES
 
-//    @Test
-//    void a_protected_endpoint_without_a_token_should_return_401_with_the_standard_error_shape()
-//        throws Exception {
-//        mockMvc.perform(get(PROTECTED_PATH))
-//            .andExpect(status().isUnauthorized())
-//            .andExpect(jsonPath(ERROR_CODE).isNotEmpty())
-//            .andExpect(jsonPath(ERROR_PATH).value(PROTECTED_PATH));
-//    }
-//
-//    @Test
-//    void a_protected_endpoint_with_a_malformed_token_should_return_401() throws Exception {
-//        mockMvc.perform(get(PROTECTED_PATH).header("Authorization", "Bearer not-a-jwt"))
-//            .andExpect(status().isUnauthorized());
-//    }
-//
-//    @Test
-//    void a_protected_endpoint_with_a_non_bearer_header_should_return_401() throws Exception {
-//        mockMvc.perform(get(PROTECTED_PATH).header("Authorization", "Basic dXNlcjpwYXNz"))
-//            .andExpect(status().isUnauthorized());
-//    }
-//
-//    @Test
-//    void a_protected_endpoint_with_a_valid_token_should_pass_authentication() throws Exception {
-//        MvcResult session = login("e2e-protected@example.com");
-//        String accessToken = accessTokenFrom(session);
-//
-//        MvcResult result = mockMvc.perform(get(PROTECTED_PATH)
-//                .header("Authorization", "Bearer " + accessToken))
-//            .andReturn();
-//
-//        // 404 is fine, it proves the request got past security and into routing.
-//        assertThat(result.getResponse().getStatus()).isNotIn(401, 403);
-//    }
-//
-//    @Test
-//    void the_auth_endpoints_should_stay_public() throws Exception {
-//        mockMvc.perform(post("/api/v1/auth/login")
-//                .contentType(MediaType.APPLICATION_JSON)
-//                .content(body("e2e-public@example.com", PASSWORD)))
-//            .andExpect(status().isUnauthorized())            // wrong credentials, not blocked
-//            .andExpect(jsonPath(ERROR_CODE).value("INVALID_CREDENTIALS"));
-//    }
+    @Test
+    void a_protected_endpoint_without_a_token_should_return_401() throws Exception {
+        mockMvc.perform(post(PROTECTED_ENDPOINT))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void a_protected_endpoint_with_a_non_bearer_header_should_return_401() throws Exception {
+        mockMvc.perform(post(PROTECTED_ENDPOINT)
+                .header("Authorization", "Basic dXNlcjpwYXNz"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void a_protected_endpoint_with_a_malformed_token_should_return_401() throws Exception {
+        mockMvc.perform(post(PROTECTED_ENDPOINT)
+                .header("Authorization", "Bearer malformed-token"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void a_protected_endpoint_with_a_bearer_malformed_token_should_return_401() throws Exception {
+        mockMvc.perform(post(PROTECTED_ENDPOINT)
+                .header("Authorization", "Bearer malformed-token"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void a_protected_endpoint_with_a_malformed_bearer_token_should_return_401() throws Exception {
+        mockMvc.perform(post(PROTECTED_ENDPOINT)
+                .header("Authorization", malformedBearerHeader()))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void a_protected_endpoint_with_a_valid_token_should_pass_authentication() throws Exception {
+        MvcResult session = login("e2e-protected@example.com");
+
+        mockMvc.perform(post(PROTECTED_ENDPOINT)
+                .header("Authorization", authHeaderFor(session)))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void the_auth_endpoints_should_stay_public() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body("e2e-public@example.com", PASSWORD)))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS"));
+    }
 
     // REFRESH TOKEN
 
@@ -381,7 +400,9 @@ class AuthControllerTest {
     @Test
     void refresh_without_a_cookie_should_return_401() throws Exception {
         mockMvc.perform(post("/api/v1/auth/refresh-token"))
-            .andExpect(status().isUnauthorized());
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("MISSING_REFRESH_TOKEN"));
     }
 
     @Test
@@ -413,11 +434,22 @@ class AuthControllerTest {
     // ////////////////////////////////// LOGOUT ////////////////////////////////////
 
     @Test
+    void logout_should_require_a_valid_bearer_access_token() throws Exception {
+        MvcResult session = login("e2e-logout-auth@example.com");
+        String rawRefreshToken = refreshTokenFrom(session);
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .cookie(new jakarta.servlet.http.Cookie(COOKIE, rawRefreshToken)))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void logout_should_revoke_the_token_and_clear_the_cookie() throws Exception {
         MvcResult session = login("e2e-logout@example.com");
         String rawRefreshToken = refreshTokenFrom(session);
 
         MvcResult result = mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", authHeaderFor(session))
                 .cookie(new jakarta.servlet.http.Cookie(COOKIE, rawRefreshToken)))
             .andExpect(status().isOk())
             .andExpect(cookie().maxAge(COOKIE, 0))
@@ -428,21 +460,28 @@ class AuthControllerTest {
     }
 
     @Test
-    void logout_without_a_cookie_should_still_succeed() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/logout"))
-            .andExpect(status().isOk());
+    void logout_without_a_refresh_cookie_but_with_a_valid_access_token_should_return_401() throws Exception {
+        MvcResult session = login("e2e-logout-missing-cookie@example.com");
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", authHeaderFor(session)))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("MISSING_REFRESH_TOKEN"));
     }
 
     @Test
-    void logout_twice_should_still_succeed() throws Exception {
+    void logout_twice_should_still_succeed_when_access_is_valid() throws Exception {
         MvcResult session = login("e2e-double-logout@example.com");
         String rawRefreshToken = refreshTokenFrom(session);
 
         mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", authHeaderFor(session))
                 .cookie(new jakarta.servlet.http.Cookie(COOKIE, rawRefreshToken)))
             .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", authHeaderFor(session))
                 .cookie(new jakarta.servlet.http.Cookie(COOKIE, rawRefreshToken)))
             .andExpect(status().isOk());
     }
@@ -453,6 +492,7 @@ class AuthControllerTest {
         String rawRefreshToken = refreshTokenFrom(session);
 
         mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", authHeaderFor(session))
                 .cookie(new jakarta.servlet.http.Cookie(COOKIE, rawRefreshToken)))
             .andExpect(status().isOk());
 
@@ -463,33 +503,31 @@ class AuthControllerTest {
 
     // ////////////////////////////////// FULL LIFECYCLE  ////////////////////////////////////
 
-//    @Test
-//    void full_flow_register_login_call_protected_route_refresh_logout() throws Exception {
-//        mockMvc.perform(post("/api/v1/auth/register")
-//                .contentType(MediaType.APPLICATION_JSON)
-//                .content(body("e2e-flow@example.com", PASSWORD)))
-//            .andExpect(status().isOk());
-//
-//        MvcResult session = mockMvc.perform(post("/api/v1/auth/login")
-//                .contentType(MediaType.APPLICATION_JSON)
-//                .content(body("e2e-flow@example.com", PASSWORD)))
-//            .andExpect(status().isOk())
-//            .andReturn();
-//
-//        MvcResult protectedCall = mockMvc.perform(get(PROTECTED_PATH)
-//                .header("Authorization", "Bearer " + accessTokenFrom(session)))
-//            .andReturn();
-//        assertThat(protectedCall.getResponse().getStatus()).isNotIn(401, 403);
-//
-//        MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh-token")
-//                .cookie(new jakarta.servlet.http.Cookie(COOKIE, refreshTokenFrom(session))))
-//            .andExpect(status().isOk())
-//            .andReturn();
-//
-//        mockMvc.perform(post("/api/v1/auth/logout")
-//                .cookie(new jakarta.servlet.http.Cookie(COOKIE, refreshTokenFrom(refreshed))))
-//            .andExpect(status().isOk());
-//
-//        assertThat(storedTokenFor(refreshTokenFrom(refreshed)).orElseThrow().isRevoked()).isTrue();
-//    }
+    @Test
+    void full_flow_register_login_call_protected_route_refresh_logout() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body("e2e-flow@example.com", PASSWORD)))
+            .andExpect(status().isOk());
+
+        MvcResult session = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body("e2e-flow@example.com", PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh-token")
+                .cookie(new jakarta.servlet.http.Cookie(COOKIE, refreshTokenFrom(session))))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        MvcResult logout = mockMvc.perform(post("/api/v1/auth/logout")
+                .header("Authorization", "Bearer " + accessTokenFrom(refreshed))
+                .cookie(new jakarta.servlet.http.Cookie(COOKIE, refreshTokenFrom(refreshed))))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        assertThat(logout.getResponse().getStatus()).isEqualTo(200);
+        assertThat(storedTokenFor(refreshTokenFrom(refreshed)).orElseThrow().isRevoked()).isTrue();
+    }
 }
