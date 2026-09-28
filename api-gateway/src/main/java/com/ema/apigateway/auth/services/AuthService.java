@@ -1,8 +1,8 @@
 package com.ema.apigateway.auth.services;
 
 import com.ema.apigateway.auth.domain.*;
-import com.ema.apigateway.auth.dto.LoginRequest;
-import com.ema.apigateway.auth.dto.RegisterRequest;
+import com.ema.apigateway.auth.dto.LoginUser;
+import com.ema.apigateway.auth.dto.RegisterUser;
 import com.ema.apigateway.auth.dto.ViewableUser;
 import com.ema.apigateway.auth.entities.RefreshToken;
 import com.ema.apigateway.auth.entities.User;
@@ -42,7 +42,7 @@ public class AuthService {
         this.tokenService = tokenService;
     }
 
-    public ViewableUser register(RegisterRequest request) {
+    public ViewableUser register(RegisterUser request) {
         boolean isEmailTaken = userRepository.findUserByEmail(request.email()).isPresent();
 
         if(isEmailTaken) {
@@ -70,7 +70,7 @@ public class AuthService {
         );
     }
 
-    public ResultOfLogin login(LoginRequest request) {
+    public ResultOfLogin login(LoginUser request) {
         Optional<User> userFound = userRepository.findUserByEmail(request.email());
 
         if(userFound.isEmpty()) {

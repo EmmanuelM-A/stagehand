@@ -5,8 +5,8 @@ import com.ema.apigateway.auth.domain.GeneratedToken;
 import com.ema.apigateway.auth.domain.RefreshedTokens;
 import com.ema.apigateway.auth.domain.ResultOfLogin;
 import com.ema.apigateway.auth.domain.UserRole;
-import com.ema.apigateway.auth.dto.LoginRequest;
-import com.ema.apigateway.auth.dto.RegisterRequest;
+import com.ema.apigateway.auth.dto.LoginUser;
+import com.ema.apigateway.auth.dto.RegisterUser;
 import com.ema.apigateway.auth.dto.ViewableUser;
 import com.ema.apigateway.auth.entities.RefreshToken;
 import com.ema.apigateway.auth.entities.User;
@@ -62,12 +62,12 @@ class AuthServiceTest {
     ///////////////////////////////////////////// HELPERS /////////////////////////////////////////////
 
     private ViewableUser givenRegisteredUser(String email) {
-        return authService.register(new RegisterRequest(email, PASSWORD));
+        return authService.register(new RegisterUser(email, PASSWORD));
     }
 
     private ResultOfLogin givenLoggedInUser(String email) {
         givenRegisteredUser(email);
-        return authService.login(new LoginRequest(email, PASSWORD));
+        return authService.login(new LoginUser(email, PASSWORD));
     }
 
     private Optional<RefreshToken> storedTokenFor(String rawRefreshToken) {
@@ -156,7 +156,7 @@ class AuthServiceTest {
 
         assertThrows(
             BadRequestException.class,
-            () -> authService.register(new RegisterRequest("dup@example.com", "another-password"))
+            () -> authService.register(new RegisterUser("dup@example.com", "another-password"))
         );
 
         Long rows = jdbcTemplate.queryForObject(
@@ -178,7 +178,7 @@ class AuthServiceTest {
     void login_with_valid_credentials_should_return_the_user_and_both_tokens() {
         ViewableUser registered = givenRegisteredUser("login@example.com");
 
-        ResultOfLogin result = authService.login(new LoginRequest("login@example.com", PASSWORD));
+        ResultOfLogin result = authService.login(new LoginUser("login@example.com", PASSWORD));
 
         assertThat(result.user().id()).isEqualTo(registered.id());
         assertThat(result.user().email()).isEqualTo("login@example.com");
@@ -223,7 +223,7 @@ class AuthServiceTest {
     void login_with_an_unknown_email_should_throw_unauthorized() {
         assertThrows(
             UnauthorizedException.class,
-            () -> authService.login(new LoginRequest("nobody@example.com", PASSWORD))
+            () -> authService.login(new LoginUser("nobody@example.com", PASSWORD))
         );
 
     }
@@ -234,11 +234,11 @@ class AuthServiceTest {
 
         UnauthorizedException wrongPassword = assertThrows(
             UnauthorizedException.class,
-            () -> authService.login(new LoginRequest("wrong-pw@example.com", "not-the-password"))
+            () -> authService.login(new LoginUser("wrong-pw@example.com", "not-the-password"))
         );
         UnauthorizedException unknownEmail = assertThrows(
             UnauthorizedException.class,
-            () -> authService.login(new LoginRequest("nobody@example.com", PASSWORD))
+            () -> authService.login(new LoginUser("nobody@example.com", PASSWORD))
         );
 
         assertThat(wrongPassword.getMessage()).isEqualTo(unknownEmail.getMessage());  // no user enumeration
@@ -247,7 +247,7 @@ class AuthServiceTest {
     @Test
     void login_twice_should_leave_two_active_sessions() {
         ResultOfLogin first = givenLoggedInUser("multi@example.com");
-        ResultOfLogin second = authService.login(new LoginRequest("multi@example.com", PASSWORD));
+        ResultOfLogin second = authService.login(new LoginUser("multi@example.com", PASSWORD));
 
         assertThat(second.refreshToken()).isNotEqualTo(first.refreshToken());
         assertThat(countTokensFor(first.user().id())).isEqualTo(2L);
@@ -269,7 +269,7 @@ class AuthServiceTest {
     @Test
     void logout_should_leave_other_sessions_active() {
         ResultOfLogin first = givenLoggedInUser("logout-multi@example.com");
-        ResultOfLogin second = authService.login(new LoginRequest("logout-multi@example.com", PASSWORD));
+        ResultOfLogin second = authService.login(new LoginUser("logout-multi@example.com", PASSWORD));
 
         authService.logout(first.refreshToken());
 
@@ -373,7 +373,7 @@ class AuthServiceTest {
     @Test
     void refresh_with_a_valid_token_should_still_work_after_an_expired_one_was_rejected() {
         ResultOfLogin expiredSession = givenLoggedInUser("mixed@example.com");
-        ResultOfLogin validSession = authService.login(new LoginRequest("mixed@example.com", PASSWORD));
+        ResultOfLogin validSession = authService.login(new LoginUser("mixed@example.com", PASSWORD));
 
         expireStoredToken(expiredSession.refreshToken());
 
@@ -437,7 +437,7 @@ class AuthServiceTest {
     @Test
     void refresh_with_a_revoked_token_should_revoke_every_token_for_that_user() {
         ResultOfLogin first = givenLoggedInUser("reuse@example.com");
-        ResultOfLogin second = authService.login(new LoginRequest("reuse@example.com", PASSWORD));
+        ResultOfLogin second = authService.login(new LoginUser("reuse@example.com", PASSWORD));
 
         authService.logout(first.refreshToken());
 
@@ -497,7 +497,7 @@ class AuthServiceTest {
     void full_lifecycle_register_login_refresh_logout() {
         ViewableUser registered = givenRegisteredUser("lifecycle@example.com");
 
-        ResultOfLogin session = authService.login(new LoginRequest("lifecycle@example.com", PASSWORD));
+        ResultOfLogin session = authService.login(new LoginUser("lifecycle@example.com", PASSWORD));
         assertThat(session.user().id()).isEqualTo(registered.id());
 
         RefreshedTokens refreshed = authService.refreshAccessToken(session.refreshToken());
