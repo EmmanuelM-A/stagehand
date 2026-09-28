@@ -2,7 +2,7 @@ package com.ema.apigateway.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-public record LoginRequest(
+public record LoginUser(
     @NotBlank(message = "Email is required")
     String email,
 
