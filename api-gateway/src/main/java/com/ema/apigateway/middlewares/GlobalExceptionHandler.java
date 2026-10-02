@@ -5,15 +5,18 @@ import com.ema.apigateway.exceptions.ApiException;
 import com.ema.apigateway.responses.ApiResponse;
 import com.ema.apigateway.responses.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.PrintWriter;
@@ -29,8 +32,6 @@ public class GlobalExceptionHandler {
     public GlobalExceptionHandler(ApplicationSettings appSettings) {
         this.appSettings = appSettings;
     }
-
-    // /////////////////////////////// MAIN EXCEPTION HANDLERS ///////////////////////////////
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApiExceptions(
@@ -110,10 +111,7 @@ public class GlobalExceptionHandler {
         );
     }
 
-    // /////////////////////////////// SPECIFIC EXCEPTION HANDLERS ///////////////////////////////
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT) // TODO: Check if this is even needed!
     public ResponseEntity<ErrorResponse> handleValidationExceptions(
         MethodArgumentNotValidException exception
     ) {
@@ -126,6 +124,44 @@ public class GlobalExceptionHandler {
         return ApiResponse.error(
             HttpStatus.UNPROCESSABLE_CONTENT,
             "Validation failed for the request",
+            "VALIDATION_ERROR",
+            fieldErrors,
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
+    }
+
+    @ExceptionHandler({
+        HttpMessageNotReadableException.class,
+        MethodArgumentTypeMismatchException.class
+    })
+    public ResponseEntity<ErrorResponse> handleBadRequestExceptions(
+        Exception exception,
+        HttpServletRequest request
+    ) {
+        log.warn("BadRequestException[path: {}, message: {}]", request.getRequestURI(), exception.getMessage());
+
+        return ApiResponse.error(
+            HttpStatus.BAD_REQUEST,
+            "Malformed request payload or parameter type mismatch",
+            "BAD_REQUEST_PAYLOAD",
+            Map.of("detail", exception.getLocalizedMessage()),
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConstraintViolationExceptions(
+        ConstraintViolationException exception
+    ) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+
+        exception.getConstraintViolations().forEach(violation ->
+            fieldErrors.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage())
+        );
+
+        return ApiResponse.error(
+            HttpStatus.UNPROCESSABLE_CONTENT,
+            "Validation failed for request parameters",
             "VALIDATION_ERROR",
             fieldErrors,
             isDevelopment() ? stackTraceOf(exception) : null
