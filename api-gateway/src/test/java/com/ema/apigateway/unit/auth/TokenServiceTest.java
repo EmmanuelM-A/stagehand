@@ -2,6 +2,7 @@ package com.ema.apigateway.unit.auth;
 
 import com.ema.apigateway.auth.services.TokenService;
 import com.ema.apigateway.exceptions.ApiException;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,11 +57,9 @@ class TokenServiceTest {
     }
 
     @Test
-    void should_throw_an_api_exception_for_empty_string_input() {
+    void should_throw_constraint_violation_exception_when_token_is_empty() {
         assertThatThrownBy(() -> tokenService.hashToken(""))
-                .isInstanceOf(ApiException.class)
-                .extracting(e -> ((ApiException) e).getStatusCode())
-                .isEqualTo(HttpStatus.BAD_REQUEST);
+                .isInstanceOf(ConstraintViolationException.class);
     }
 
     @Test
@@ -84,7 +83,7 @@ class TokenServiceTest {
     }
 
     @Test
-    void should_throw_ApiException_with_500_status_code_when_algorithm_is_unavailable() {
+    void should_throw_api_exception_with_500_status_code_when_algorithm_is_unavailable() {
         try (MockedStatic<MessageDigest> mockedDigest = mockStatic(MessageDigest.class)) {
             mockedDigest.when(() -> MessageDigest.getInstance(anyString()))
                         .thenThrow(new NoSuchAlgorithmException("SHA-256 unavailable"));
@@ -97,10 +96,8 @@ class TokenServiceTest {
     }
 
     @Test
-    void should_throw_ApiException_with_400_status_code_when_token_input_is_null() {
+    void should_throw_constraint_violation_exception_when_token_is_null() {
         assertThatThrownBy(() -> tokenService.hashToken(null))
-                .isInstanceOf(ApiException.class)
-                .extracting(e -> ((ApiException) e).getStatusCode())
-                .isEqualTo(HttpStatus.BAD_REQUEST);
+                .isInstanceOf(ConstraintViolationException.class);
     }
 }
