@@ -11,13 +11,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -42,7 +43,7 @@ public class GlobalExceptionHandler {
 
         if (exception.getStatusCode().is4xxClientError()) {
             log.warn(
-                "ApiException[path: {}, statusCode: {}, errorCode: {}, errorDetails: {}]",
+                "ApiException | path: {}, statusCode: {}, errorCode: {}, errorDetails: {}",
                 request.getRequestURI(),
                 exception.getStatusCode(),
                 exception.getErrorCode(),
@@ -51,7 +52,7 @@ public class GlobalExceptionHandler {
             );
         } else {
             log.error(
-                "ApiException[path: {}, statusCode: {}, errorCode: {}, errorDetails: {}]",
+                "ApiException | path: {}, statusCode: {}, errorCode: {}, errorDetails: {}",
                 request.getRequestURI(),
                 exception.getStatusCode(),
                 exception.getErrorCode(),
@@ -76,7 +77,7 @@ public class GlobalExceptionHandler {
         HttpServletRequest request
     ) {
         log.warn(
-            "ResponseStatusException[path: {}, statusCode: {}, reason: {}]",
+            "ResponseStatusException | path: {}, statusCode: {}, reason: {}",
             request.getRequestURI(),
             exception.getStatusCode(),
             exception.getReason()
@@ -111,46 +112,29 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidationExceptions(
-        MethodArgumentNotValidException exception
-    ) {
-        Map<String, String> fieldErrors = new LinkedHashMap<>();
-
-        for (FieldError error : exception.getBindingResult().getFieldErrors()) {
-            fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
-        }
-
-        return ApiResponse.error(
-            HttpStatus.UNPROCESSABLE_CONTENT,
-            "Validation failed for the request",
-            "VALIDATION_ERROR",
-            fieldErrors,
-            isDevelopment() ? stackTraceOf(exception) : null
-        );
-    }
-
     @ExceptionHandler({
         HttpMessageNotReadableException.class,
-        MethodArgumentTypeMismatchException.class
+        MethodArgumentTypeMismatchException.class,
+        MethodArgumentNotValidException.class,
+        HttpMessageNotReadableException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequestExceptions(
         Exception exception,
         HttpServletRequest request
     ) {
-        log.warn("BadRequestException[path: {}, message: {}]", request.getRequestURI(), exception.getMessage());
+        log.warn("BadRequestException | path: {}, message: {}", request.getRequestURI(), exception.getMessage());
 
         return ApiResponse.error(
             HttpStatus.BAD_REQUEST,
-            "Malformed request payload or parameter type mismatch",
-            "BAD_REQUEST_PAYLOAD",
+            "Bad request payload or invalid request parameters",
+            "INVALID_REQUEST",
             Map.of("detail", exception.getLocalizedMessage()),
             isDevelopment() ? stackTraceOf(exception) : null
         );
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ErrorResponse> handleConstraintViolationExceptions(
+    public ResponseEntity<ErrorResponse> handleValidationExceptions(
         ConstraintViolationException exception
     ) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
@@ -161,12 +145,66 @@ public class GlobalExceptionHandler {
 
         return ApiResponse.error(
             HttpStatus.UNPROCESSABLE_CONTENT,
-            "Validation failed for request parameters",
+            "Validation failed for one or more fields",
             "VALIDATION_ERROR",
             fieldErrors,
             isDevelopment() ? stackTraceOf(exception) : null
         );
     }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotAllowed(
+        HttpRequestMethodNotSupportedException ex,
+        HttpServletRequest request
+    ) {
+        log.warn("The method {} is not allowed for the path {}", ex.getMethod(), request.getRequestURI());
+
+        return ApiResponse.error(
+            HttpStatus.METHOD_NOT_ALLOWED,
+            "The method used in the request is not allowed for the specified path",
+            "METHOD_NOT_ALLOWED",
+            null,
+            null
+        );
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(
+        HttpMediaTypeNotSupportedException exception,
+        HttpServletRequest request
+    ) {
+        log.warn(
+            "The media type {} is not supported for the path {}",
+            exception.getContentType(),
+            request.getRequestURI()
+        );
+
+        return ApiResponse.error(
+            HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+            "Unsupported media type",
+            "UNSUPPORTED_MEDIA_TYPE",
+            null,
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFound(
+        NoResourceFoundException exception,
+        HttpServletRequest request
+    ) {
+        log.warn("The resource {} was not found", request.getRequestURI());
+
+        return ApiResponse.error(
+            HttpStatus.NOT_FOUND,
+            "The requested resource was not found",
+            "RESOURCE_NOT_FOUND",
+            null,
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
+    }
+
+
 
     // /////////////////////////////// HELPER FUNCTIONS ///////////////////////////////
 
