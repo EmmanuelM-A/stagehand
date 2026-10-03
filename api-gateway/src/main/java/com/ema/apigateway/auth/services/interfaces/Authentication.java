@@ -1,5 +1,6 @@
 package com.ema.apigateway.auth.services.interfaces;
 
+import com.ema.apigateway.exceptions.UnauthorizedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 /**
@@ -13,8 +14,7 @@ public interface Authentication {
      *
      * @return An authenticated UsernamePasswordAuthenticationToken containing the user and their authorities.
      *
-     * @throws UnauthorizedException If the token is invalid, expired, or the user no longer exists.
-     * @throws UnprocessableEntityException If the token format is malformed.
+     * @throws UnauthorizedException If the token is missing, invalid, expired, or the user no longer exists.
      */
     UsernamePasswordAuthenticationToken authenticate(String accessToken);
 }

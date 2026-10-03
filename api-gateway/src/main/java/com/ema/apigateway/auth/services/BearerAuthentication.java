@@ -9,9 +9,9 @@ import com.ema.apigateway.exceptions.UnauthorizedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
-import java.util.Optional;
 
 @Component
 public class BearerAuthentication implements Authentication {
@@ -34,22 +34,22 @@ public class BearerAuthentication implements Authentication {
 
         AccessTokenPayload payload = jwtService.verifyAccessToken(accessToken);
 
-        Optional<User> dbUser = userRepository.findById(payload.userId());
-
-        if(dbUser.isEmpty()) {
-            throw new UnauthorizedException("The user stored in the access token cannot be found", "USER_NOT_FOUND");
-        }
+        User user = userRepository.findById(payload.userId())
+            .orElseThrow(() -> new UnauthorizedException(
+                "The user stored in the access token cannot be found",
+                "USER_NOT_FOUND"
+            ));
 
         AuthenticatedUser authUser = new AuthenticatedUser(
-            dbUser.get().getId(),
-            dbUser.get().getEmail(),
-            dbUser.get().getRole()
+            user.getId(),
+            user.getEmail(),
+            user.getRole()
         );
 
         return new UsernamePasswordAuthenticationToken(
             authUser,
             null,
-            List.of(new SimpleGrantedAuthority("ROLE_" + dbUser.get().getRole()))
+            List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
         );
     }
 }
