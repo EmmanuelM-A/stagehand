@@ -12,6 +12,7 @@ import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.UnauthorizedException;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,12 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
 
+    /**
+     * A dummy password hash used to mitigate timing attacks during login
+     * attempts with non-existent users.
+     */
+    private final String dummyPasswordHash;
+
     public AuthService(
         UserRepository userRepository,
         RefreshTokenRepository refreshTokenRepository,
@@ -43,10 +50,15 @@ public class AuthService {
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+
+        this.dummyPasswordHash = passwordEncoder.encode("dummyPassword123!@#");
     }
 
-    public ViewableUser register(@NotNull RegisterUser data) {
-        boolean isEmailTaken = userRepository.findUserByEmail(data.email()).isPresent();
+    @Transactional
+    public ViewableUser register(@NotNull @Valid RegisterUser data) {
+        String email = normalizeEmail(data.email());
+
+        boolean isEmailTaken = userRepository.findUserByEmail(email).isPresent();
 
         if(isEmailTaken) {
             throw new ConflictException(
@@ -73,10 +85,17 @@ public class AuthService {
         );
     }
 
-    public ResultOfLogin login(@NotNull LoginUser data) {
-        Optional<User> userFound = userRepository.findUserByEmail(data.email());
+    @Transactional
+    public ResultOfLogin login(@NotNull @Valid LoginUser data) {
+        Optional<User> userFound = userRepository.findUserByEmail(
+            normalizeEmail(data.email())
+        );
 
-        if(userFound.isEmpty()) {
+        String passwordHashToCheck = userFound.map(User::getPasswordHash).orElse(dummyPasswordHash);
+
+        boolean matches = passwordEncoder.matches(data.password(), passwordHashToCheck);
+
+        if(userFound.isEmpty() || !matches) {
             throw new UnauthorizedException(
                 "The email or password provided is incorrect",
                 "INVALID_CREDENTIALS"
@@ -84,17 +103,6 @@ public class AuthService {
         }
 
         User dbUser = userFound.get();
-
-        log.debug("Login attempt for the user '{}'", dbUser.getEmail());
-
-        boolean matches = passwordEncoder.matches(data.password(), dbUser.getPasswordHash());
-
-        if(!matches) {
-            throw new UnauthorizedException(
-                "The email or password provided is incorrect",
-                "INVALID_CREDENTIALS"
-            );
-        }
 
         log.debug("Login credentials verified for the user '{}'", dbUser.getEmail());
 
@@ -141,10 +149,8 @@ public class AuthService {
         boolean revoked = refreshTokenRepository.revokeToken(storedToken.getId());
 
         if(!revoked) {
-            throw new ConflictException(
-                "Token revocation failed whilst logging out the user",
-                "TOKEN_REVOCATION_ERROR"
-            );
+            log.debug("Logout called but token revocation failed for the user '{}'", storedToken.getUserId());
+            return;
         }
 
         log.info("The user '{}' has logged out", storedToken.getUserId());
@@ -158,61 +164,46 @@ public class AuthService {
 
         UUID userId = jwtService.verifyRefreshToken(rawRefreshToken);
 
-        log.debug("Refresh token verified");
-
         String refreshTokenHash = tokenService.hashToken(rawRefreshToken);
 
-        Optional<RefreshToken> tokenFound = refreshTokenRepository.findByTokenHash(refreshTokenHash);
-
-        if(tokenFound.isEmpty()) {
-            throw new UnauthorizedException(
-                "Refresh token with the provided hash could not be found",
-                "REFRESH_TOKEN_NOT_FOUND"
-            );
-        }
-
-        RefreshToken storedToken = tokenFound.get();
+        RefreshToken storedToken = refreshTokenRepository.findByTokenHash(refreshTokenHash)
+            .orElseThrow(() -> new UnauthorizedException(
+                "Refresh token could not be found",
+                "INVALID_REFRESH_TOKEN"
+            ));
 
         if(!storedToken.getUserId().equals(userId)) {
-            throw new UnauthorizedException("Refresh token does not belong to the provided user", "INVALID_REFRESH_TOKEN");
+            log.warn("Refresh token subject does not match the stored owner for the user '{}'", userId);
+            throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
         }
 
         if(storedToken.isRevoked()) {
-            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId()); // Runs in its own transaction
-            throw new UnauthorizedException("Refresh token was already revoked", "REFRESH_TOKEN_REVOKED");
+            log.warn("Revoked refresh token reused, revoking all tokens for the user '{}'", userId);
+            refreshTokenRepository.revokeAllTokensForUser(userId); // Runs in its own transaction
+            throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
         }
 
         if(storedToken.getExpiresAt().isBefore(Instant.now())) {
-            throw new UnauthorizedException("Refresh token has expired", "EXPIRED_REFRESH_TOKEN");
+            throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
         }
 
-        log.debug("Refresh token validated");
+        User dbUser = userRepository.findUserById(userId)
+            .orElseThrow(() -> new UnauthorizedException(
+                "User with the provided token cannot be found",
+                "INVALID_REFRESH_TOKEN"
+            ));
 
-        Optional<User> userFound = userRepository.findUserById(storedToken.getUserId());
+        boolean revoked = refreshTokenRepository.revokeToken(storedToken.getId());
 
-        if(userFound.isEmpty()) {
-            throw new UnauthorizedException("User with the provided token cannot be found", "USER_NOT_FOUND");
-        }
-
-        User dbUser = userFound.get();
-
-        try {
-            boolean revoked = refreshTokenRepository.revokeToken(storedToken.getId());
-
-            if(!revoked) {
-                throw new ConflictException(
-                    "Token revocation failed whilst refreshing the access token",
-                    "TOKEN_REVOCATION_ERROR"
-                );
-            }
-        } catch (ConflictException e) {
-            refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId()); // Runs in its own transaction
-            throw new UnauthorizedException("Refresh token was already revoked", "REFRESH_TOKEN_REVOKED");
+        if(!revoked) {
+            log.warn("Concurrent refresh token use detected, revoking all tokens for the user '{}'", userId);
+            refreshTokenRepository.revokeAllTokensForUser(userId); // Runs in its own transaction
+            throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
         }
 
         RefreshedTokens refreshedTokens = generateNewTokens(dbUser);
 
-        log.debug("New access and refresh tokens issued");
+        log.debug("New access and refresh tokens issued for the user '{}'", userId);
 
         return refreshedTokens;
     }
@@ -224,7 +215,7 @@ public class AuthService {
      *
      * @return A RefreshedTokens object containing the new access and refresh tokens.
      */
-    private RefreshedTokens generateNewTokens(@NotNull User dbUser) {
+    private RefreshedTokens generateNewTokens(User dbUser) {
         String accessToken = jwtService.generateAccessToken(
             new AccessTokenPayload(
                 dbUser.getId(),
@@ -250,5 +241,9 @@ public class AuthService {
         log.debug("Refresh token generated and persisted for the user '{}'", dbUser.getEmail());
 
         return new RefreshedTokens(accessToken, generatedRefreshToken.token());
+    }
+
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase();
     }
 }
