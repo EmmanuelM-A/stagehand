@@ -2,10 +2,13 @@ package com.ema.apigateway.auth.repositories.custom;
 
 import com.ema.apigateway.auth.entities.RefreshToken;
 import com.ema.apigateway.auth.repositories.interfaces.RefreshTokenRepositoryCustom;
+import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
+import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.validation.constraints.NotNull;
+import jakarta.persistence.PersistenceException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,8 +31,12 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
                 "SELECT refreshToken FROM RefreshToken refreshToken " +
                     "WHERE refreshToken.tokenHash = :tokenHash",
                 RefreshToken.class
-            ).setParameter("tokenHash", tokenHash).getResultList().stream().findFirst();
-        } catch (Exception e) {
+            ).setParameter("tokenHash", tokenHash)
+             .setMaxResults(1)
+             .getResultList()
+             .stream()
+             .findFirst();
+        } catch (PersistenceException e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a refresh token by its hash",
                 "REFRESH_TOKEN_LOOKUP_ERROR",
@@ -40,25 +47,24 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void revokeAllTokensForUser(@NotNull UUID userId) {
+    public void revokeAllTokensForUser(UUID userId) {
         try {
-            entityManager.flush();
             entityManager.createQuery(
                 "UPDATE RefreshToken token SET token.revoked = true " +
                     "WHERE token.userId = :userId AND token.revoked = false"
             ).setParameter("userId", userId).executeUpdate();
-        } catch (Exception e) {
+        } catch (PersistenceException e) {
             throw new DatabaseException(
                 "An error occurred whilst revoking tokens for the user",
                 "TOKEN_REVOCATION_ERROR",
-                Map.of("userId", userId.toString()),
                 e
             );
         }
     }
 
     @Override
-    public boolean revokeToken(@NotNull UUID refreshTokenId) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean revokeToken(UUID refreshTokenId) {
         try {
             int updated = entityManager.createQuery(
                 "UPDATE RefreshToken token SET token.revoked = true " +
@@ -66,23 +72,37 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
             ).setParameter("id", refreshTokenId).executeUpdate();
 
             return updated > 0;
-        } catch (Exception e) {
+        } catch (PersistenceException e) {
             throw new DatabaseException(
                 "An error occurred whilst revoking the token",
                 "TOKEN_REVOCATION_ERROR",
-                Map.of("tokenId", refreshTokenId.toString()),
                 e
             );
         }
     }
 
     @Override
-    public RefreshToken saveRefreshToken(@NotNull RefreshToken refreshTokenData) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public RefreshToken saveRefreshToken(RefreshToken refreshTokenData) {
         try {
             entityManager.persist(refreshTokenData);
             entityManager.flush();
             return refreshTokenData;
-        } catch (Exception e) {
+        } catch (EntityExistsException e) {
+            throw new ConflictException(
+                "A refresh token with the same hash already exists",
+                "REFRESH_TOKEN_DUPLICATE",
+                e
+            );
+        } catch (PersistenceException e) {
+            if(e.getCause() instanceof ConstraintViolationException) {
+                throw new ConflictException(
+                    "A refresh token with the same hash already exists",
+                    "REFRESH_TOKEN_DUPLICATE",
+                    e
+                );
+            }
+
             throw new DatabaseException(
                 "An error occurred whilst saving the refresh token",
                 "TOKEN_SAVE_ERROR",
