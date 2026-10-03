@@ -9,9 +9,14 @@ import com.ema.apigateway.exceptions.UnauthorizedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
-import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
+
+/**
+ * NOTE: The cost of this operation is one DB query per request, which is not ideal!
+ * NOTE: Consider adding a short-lived cache if load grows, but be careful with cache invalidation when users are
+ * NOTE: deleted or roles change.
+ */
 
 @Component
 public class BearerAuthentication implements Authentication {
