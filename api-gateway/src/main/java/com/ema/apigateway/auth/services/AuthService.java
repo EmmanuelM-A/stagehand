@@ -67,11 +67,11 @@ public class AuthService {
             );
         }
 
-        log.debug("Registration credentials for the user '{}' have been verified", data.email());
+        log.debug("Registration credentials for the user '{}' have been verified", email);
 
         String passwordHash = passwordEncoder.encode(data.password());
 
-        User userData = new User(data.email(), passwordHash, UserRole.USER);
+        User userData = new User(email, passwordHash, UserRole.USER);
 
         User savedUser = userRepository.saveUser(userData);
 
@@ -122,6 +122,7 @@ public class AuthService {
         );
     }
 
+    @Transactional
     public void logout(String refreshToken) {
         if(refreshToken == null || refreshToken.isBlank()) {
             log.warn("Logout called with empty refresh token");
