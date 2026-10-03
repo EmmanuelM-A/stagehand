@@ -58,7 +58,6 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean revokeToken(@NotNull UUID refreshTokenId) {
         try {
             int updated = entityManager.createQuery(
