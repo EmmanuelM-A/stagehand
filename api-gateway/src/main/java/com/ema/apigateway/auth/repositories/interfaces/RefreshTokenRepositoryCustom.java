@@ -8,6 +8,6 @@ import java.util.UUID;
 public interface RefreshTokenRepositoryCustom {
     Optional<RefreshToken> findByTokenHash(String tokenHash);
     void revokeAllTokensForUser(UUID userId);
-    void revokeToken(UUID refreshTokenId);
+    boolean revokeToken(UUID refreshTokenId);
     RefreshToken saveRefreshToken(RefreshToken refreshTokenData);
 }

@@ -2,29 +2,28 @@ package com.ema.apigateway.auth.repositories.custom;
 
 import com.ema.apigateway.auth.entities.RefreshToken;
 import com.ema.apigateway.auth.repositories.interfaces.RefreshTokenRepositoryCustom;
-import com.ema.apigateway.exceptions.ApiException;
-import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
-import com.ema.apigateway.exceptions.NotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import org.hibernate.exception.ConstraintViolationException;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-@Transactional
+@Validated
 public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom {
     @PersistenceContext
     private EntityManager entityManager;
 
     @Override
-    public Optional<RefreshToken> findByTokenHash(String tokenHash) {
+    public Optional<RefreshToken> findByTokenHash(@NotBlank String tokenHash) {
         try {
             return entityManager.createQuery(
                 "SELECT refreshToken FROM RefreshToken refreshToken " +
@@ -34,7 +33,7 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a refresh token by its hash",
-                "REFRESH_TOKEN_LOOKUP_FAILED",
+                "REFRESH_TOKEN_LOOKUP_ERROR",
                 e
             );
         }
@@ -42,7 +41,7 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void revokeAllTokensForUser(UUID userId) {
+    public void revokeAllTokensForUser(@NotNull UUID userId) {
         try {
             entityManager.flush();
             entityManager.createQuery(
@@ -52,7 +51,7 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst revoking tokens for the user",
-                "TOKEN_REVOKE_FAILED",
+                "TOKEN_REVOCATION_ERROR",
                 Map.of("userId", userId.toString()),
                 e
             );
@@ -60,32 +59,19 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
     }
 
     @Override
-    public void revokeToken(UUID refreshTokenId) {
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean revokeToken(@NotNull UUID refreshTokenId) {
         try {
             int updated = entityManager.createQuery(
                 "UPDATE RefreshToken token SET token.revoked = true " +
                     "WHERE token.id = :id AND token.revoked = false"
             ).setParameter("id", refreshTokenId).executeUpdate();
 
-            if (updated == 1) {
-                return;
-            }
-
-            Long existing = entityManager.createQuery(
-                "SELECT count(token) FROM RefreshToken token WHERE token.id = :id", Long.class
-            ).setParameter("id", refreshTokenId).getSingleResult();
-
-            if (existing == 0) {
-                throw new NotFoundException("Refresh token not found", "TOKEN_NOT_FOUND");
-            }
-
-            throw new ConflictException("Refresh token was already revoked", "TOKEN_ALREADY_REVOKED");
-        } catch (ApiException e) {
-            throw e;
+            return updated > 0;
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst revoking the token",
-                "TOKEN_REVOKE_FAILED",
+                "TOKEN_REVOCATION_ERROR",
                 Map.of("tokenId", refreshTokenId.toString()),
                 e
             );
@@ -93,21 +79,15 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
     }
 
     @Override
-    public RefreshToken saveRefreshToken(RefreshToken refreshTokenData) {
+    public RefreshToken saveRefreshToken(@NotNull RefreshToken refreshTokenData) {
         try {
             entityManager.persist(refreshTokenData);
             entityManager.flush();
             return refreshTokenData;
-        } catch (ConstraintViolationException e) {
-            throw new ConflictException(
-                "This refresh token already exists",
-                "TOKEN_ALREADY_EXISTS",
-                e
-            );
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst saving the refresh token",
-                "TOKEN_SAVE_FAILED",
+                "TOKEN_SAVE_ERROR",
                 e
             );
         }
