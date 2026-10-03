@@ -2,19 +2,17 @@ package com.ema.apigateway.auth.repositories.custom;
 
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.interfaces.UserRepositoryCustom;
-import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-@Transactional
+@Validated
 public class UserRepositoryImpl implements UserRepositoryCustom {
 
     @PersistenceContext
@@ -29,20 +27,20 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a user by email",
-                "USER_LOOKUP_FAILED",
+                "USER_LOOKUP_ERROR",
                 e
             );
         }
     }
 
     @Override
-    public Optional<User> findUserById(UUID id) {
+    public Optional<User> findUserById(UUID userId) {
         try {
-            return Optional.ofNullable(entityManager.find(User.class, id));
+            return Optional.ofNullable(entityManager.find(User.class, userId));
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a user by ID",
-                "USER_LOOKUP_FAILED",
+                "USER_LOOKUP_ERROR",
                 e
             );
         }
@@ -54,16 +52,10 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
             entityManager.persist(userData);
             entityManager.flush();
             return userData;
-        }  catch (ConstraintViolationException e) {
-            throw new ConflictException(
-                "A user with these details already exists",
-                "USER_ALREADY_EXISTS",
-                e
-            );
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst saving the user",
-                "USER_SAVE_FAILED",
+                "USER_SAVE_ERROR",
                 e
             );
         }

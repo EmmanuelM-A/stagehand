@@ -5,7 +5,6 @@ import com.ema.apigateway.auth.repositories.interfaces.RefreshTokenRepositoryCus
 import com.ema.apigateway.exceptions.DatabaseException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -23,7 +22,7 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
     private EntityManager entityManager;
 
     @Override
-    public Optional<RefreshToken> findByTokenHash(@NotBlank String tokenHash) {
+    public Optional<RefreshToken> findByTokenHash(String tokenHash) {
         try {
             return entityManager.createQuery(
                 "SELECT refreshToken FROM RefreshToken refreshToken " +
