@@ -12,8 +12,10 @@ import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.UnauthorizedException;
 import jakarta.transaction.Transactional;
+import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -21,6 +23,7 @@ import java.util.UUID;
 
 @Slf4j
 @Service
+@Validated
 public class AuthService {
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -42,8 +45,8 @@ public class AuthService {
         this.tokenService = tokenService;
     }
 
-    public ViewableUser register(RegisterUser request) {
-        boolean isEmailTaken = userRepository.findUserByEmail(request.email()).isPresent();
+    public ViewableUser register(@NotNull RegisterUser data) {
+        boolean isEmailTaken = userRepository.findUserByEmail(data.email()).isPresent();
 
         if(isEmailTaken) {
             throw new ConflictException(
@@ -52,11 +55,11 @@ public class AuthService {
             );
         }
 
-        log.debug("Registration credentials for the user '{}' have been verified", request.email());
+        log.debug("Registration credentials for the user '{}' have been verified", data.email());
 
-        String passwordHash = passwordEncoder.encode(request.password());
+        String passwordHash = passwordEncoder.encode(data.password());
 
-        User userData = new User(request.email(), passwordHash, UserRole.USER);
+        User userData = new User(data.email(), passwordHash, UserRole.USER);
 
         User savedUser = userRepository.saveUser(userData);
 
@@ -70,8 +73,8 @@ public class AuthService {
         );
     }
 
-    public ResultOfLogin login(LoginUser request) {
-        Optional<User> userFound = userRepository.findUserByEmail(request.email());
+    public ResultOfLogin login(@NotNull LoginUser data) {
+        Optional<User> userFound = userRepository.findUserByEmail(data.email());
 
         if(userFound.isEmpty()) {
             throw new UnauthorizedException(
@@ -84,7 +87,7 @@ public class AuthService {
 
         log.debug("Login attempt for the user '{}'", dbUser.getEmail());
 
-        boolean matches = passwordEncoder.matches(request.password(), dbUser.getPasswordHash());
+        boolean matches = passwordEncoder.matches(data.password(), dbUser.getPasswordHash());
 
         if(!matches) {
             throw new UnauthorizedException(
@@ -111,7 +114,6 @@ public class AuthService {
         );
     }
 
-    @Transactional
     public void logout(String refreshToken) {
         if(refreshToken == null || refreshToken.isBlank()) {
             log.warn("Logout called with empty refresh token");
@@ -136,7 +138,14 @@ public class AuthService {
             return;
         }
 
-        refreshTokenRepository.revokeToken(storedToken.getId());
+        boolean revoked = refreshTokenRepository.revokeToken(storedToken.getId());
+
+        if(!revoked) {
+            throw new ConflictException(
+                "Token revocation failed whilst logging out the user",
+                "TOKEN_REVOCATION_ERROR"
+            );
+        }
 
         log.info("The user '{}' has logged out", storedToken.getUserId());
     }
@@ -188,7 +197,14 @@ public class AuthService {
         User dbUser = userFound.get();
 
         try {
-            refreshTokenRepository.revokeToken(storedToken.getId());
+            boolean revoked = refreshTokenRepository.revokeToken(storedToken.getId());
+
+            if(!revoked) {
+                throw new ConflictException(
+                    "Token revocation failed whilst refreshing the access token",
+                    "TOKEN_REVOCATION_ERROR"
+                );
+            }
         } catch (ConflictException e) {
             refreshTokenRepository.revokeAllTokensForUser(storedToken.getUserId()); // Runs in its own transaction
             throw new UnauthorizedException("Refresh token was already revoked", "REFRESH_TOKEN_REVOKED");
@@ -208,7 +224,7 @@ public class AuthService {
      *
      * @return A RefreshedTokens object containing the new access and refresh tokens.
      */
-    private RefreshedTokens generateNewTokens(User dbUser) {
+    private RefreshedTokens generateNewTokens(@NotNull User dbUser) {
         String accessToken = jwtService.generateAccessToken(
             new AccessTokenPayload(
                 dbUser.getId(),
