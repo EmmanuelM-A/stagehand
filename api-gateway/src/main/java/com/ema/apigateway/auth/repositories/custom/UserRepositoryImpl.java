@@ -4,6 +4,7 @@ import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.interfaces.UserRepositoryCustom;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
+import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
@@ -61,15 +62,13 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
             entityManager.persist(userData);
             entityManager.flush();
             return userData;
+        } catch (ConstraintViolationException e) {
+            throw new ConflictException(
+                "Unable to save the user due to a constraint violation",
+                "USER_SAVE_CONFLICT",
+                e
+            );
         } catch (PersistenceException e) {
-            if(e.getCause() instanceof ConstraintViolationException) {
-                throw new ConflictException(
-                    "Unable to save the user due to a constraint violation",
-                    "USER_SAVE_CONFLICT",
-                    e
-                );
-            }
-
             throw new DatabaseException(
                 "An error occurred whilst saving the user",
                 "USER_SAVE_ERROR",
