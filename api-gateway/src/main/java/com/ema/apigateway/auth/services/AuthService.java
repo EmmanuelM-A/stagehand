@@ -140,6 +140,12 @@ public class AuthService {
 
         RefreshToken storedToken = tokenFound.get();
 
+        userRepository.findUserById(userId)
+            .orElseThrow(() -> new UnauthorizedException(
+                "The user is not authorized to perform this action",
+                "USER_NOT_FOUND"
+            )); // TODO: Update tests to ensure this is covered
+
         if(!storedToken.getUserId().equals(userId)) {
             log.warn(
                 "The user '{}' attempted to log out with a refresh token owned by the user '{}'",
