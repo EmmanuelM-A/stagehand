@@ -2,10 +2,13 @@ package com.ema.apigateway.auth.repositories.custom;
 
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.interfaces.UserRepositoryCustom;
+import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.Optional;
@@ -23,7 +26,11 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
         try {
             return entityManager.createQuery(
                 "SELECT user FROM User user WHERE user.email = :email", User.class
-            ).setParameter("email", email).getResultList().stream().findFirst();
+            ).setParameter("email", email)
+                .setMaxResults(1)
+                .getResultList()
+                .stream()
+                .findFirst();
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a user by email",
@@ -47,11 +54,18 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
     }
 
     @Override
+    @Transactional
     public User saveUser(User userData) {
         try {
             entityManager.persist(userData);
             entityManager.flush();
             return userData;
+        } catch (ConstraintViolationException e) {
+            throw new ConflictException(
+                "Unable to save the user due to a constraint violation",
+                "USER_SAVE_CONFLICT",
+                e
+            );
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst saving the user",
