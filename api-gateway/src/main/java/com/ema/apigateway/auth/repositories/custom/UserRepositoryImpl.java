@@ -6,6 +6,7 @@ import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.PersistenceException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +32,7 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
                 .getResultList()
                 .stream()
                 .findFirst();
-        } catch (Exception e) {
+        } catch (PersistenceException e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a user by email",
                 "USER_LOOKUP_ERROR",
@@ -44,7 +45,7 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
     public Optional<User> findUserById(UUID userId) {
         try {
             return Optional.ofNullable(entityManager.find(User.class, userId));
-        } catch (Exception e) {
+        } catch (PersistenceException e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving a user by ID",
                 "USER_LOOKUP_ERROR",
@@ -60,13 +61,15 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
             entityManager.persist(userData);
             entityManager.flush();
             return userData;
-        } catch (ConstraintViolationException e) {
-            throw new ConflictException(
-                "Unable to save the user due to a constraint violation",
-                "USER_SAVE_CONFLICT",
-                e
-            );
-        } catch (Exception e) {
+        } catch (PersistenceException e) {
+            if(e.getCause() instanceof ConstraintViolationException) {
+                throw new ConflictException(
+                    "Unable to save the user due to a constraint violation",
+                    "USER_SAVE_CONFLICT",
+                    e
+                );
+            }
+
             throw new DatabaseException(
                 "An error occurred whilst saving the user",
                 "USER_SAVE_ERROR",
