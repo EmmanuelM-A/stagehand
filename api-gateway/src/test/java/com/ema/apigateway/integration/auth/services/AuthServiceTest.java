@@ -421,7 +421,7 @@ class AuthServiceTest {
     void logout_should_revoke_the_matching_token() {
         ResultOfLogin session = givenLoggedInUser("logout@example.com");
 
-        authService.logout(session.refreshToken());
+        authService.logout(session.user().id(), session.refreshToken());
 
         assertThat(isRevoked(session.refreshToken())).isTrue();
     }
@@ -431,7 +431,7 @@ class AuthServiceTest {
         ResultOfLogin first = givenLoggedInUser("logout-multi@example.com");
         ResultOfLogin second = authService.login(new LoginUser("logout-multi@example.com", PASSWORD));
 
-        authService.logout(first.refreshToken());
+        authService.logout(first.user().id(), first.refreshToken());
 
         assertThat(isRevoked(first.refreshToken())).isTrue();
         assertThat(isRevoked(second.refreshToken())).isFalse();
@@ -439,19 +439,19 @@ class AuthServiceTest {
 
     @Test
     void logout_with_a_null_token_should_do_nothing() {
-        assertThatCode(() -> authService.logout(null)).doesNotThrowAnyException();
+        assertThatCode(() -> authService.logout(UUID.randomUUID(), null)).doesNotThrowAnyException();
     }
 
     @Test
     void logout_with_a_blank_token_should_do_nothing() {
-        assertThatCode(() -> authService.logout("   ")).doesNotThrowAnyException();
+        assertThatCode(() -> authService.logout(UUID.randomUUID(), "   ")).doesNotThrowAnyException();
     }
 
     @Test
     void logout_with_an_unknown_token_should_do_nothing() {
         ResultOfLogin session = givenLoggedInUser("unknown-logout@example.com");
 
-        assertThatCode(() -> authService.logout("a-token-that-was-never-issued"))
+        assertThatCode(() -> authService.logout(session.user().id(), "a-token-that-was-never-issued"))
             .doesNotThrowAnyException();
 
         assertThat(isRevoked(session.refreshToken())).isFalse();
@@ -460,9 +460,9 @@ class AuthServiceTest {
     @Test
     void logout_with_an_already_revoked_token_should_do_nothing() {
         ResultOfLogin session = givenLoggedInUser("double-logout@example.com");
-        authService.logout(session.refreshToken());
+        authService.logout(session.user().id(), session.refreshToken());
 
-        assertThatCode(() -> authService.logout(session.refreshToken()))
+        assertThatCode(() -> authService.logout(session.user().id(), session.refreshToken()))
             .doesNotThrowAnyException();
 
         assertThat(isRevoked(session.refreshToken())).isTrue();
@@ -473,9 +473,92 @@ class AuthServiceTest {
         ResultOfLogin leaving = givenLoggedInUser("leaving@example.com");
         ResultOfLogin staying = givenLoggedInUser("staying@example.com");
 
-        authService.logout(leaving.refreshToken());
+        authService.logout(leaving.user().id(), leaving.refreshToken());
 
         assertThat(isRevoked(staying.refreshToken())).isFalse();
+    }
+
+    @Test
+    void logout_with_another_users_refresh_token_should_throw_unauthorized_and_not_revoke_it() {
+        ResultOfLogin userA = givenLoggedInUser("logout-cross-a@example.com");
+        ResultOfLogin userB = givenLoggedInUser("logout-cross-b@example.com");
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.logout(userA.user().id(), userB.refreshToken())
+        );
+
+        assertThat(isRevoked(userB.refreshToken())).isFalse();
+    }
+
+    @Test
+    void logout_with_another_users_token_should_not_revoke_any_of_either_users_tokens() {
+        ResultOfLogin userA = givenLoggedInUser("logout-cross-none-a@example.com");
+        ResultOfLogin userB = givenLoggedInUser("logout-cross-none-b@example.com");
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.logout(userA.user().id(), userB.refreshToken())
+        );
+
+        assertThat(isRevoked(userA.refreshToken())).isFalse();
+        assertThat(isRevoked(userB.refreshToken())).isFalse();
+    }
+
+    @Test
+    void logout_with_another_users_already_revoked_token_should_still_throw_unauthorized() {
+        ResultOfLogin userA = givenLoggedInUser("logout-revoked-cross-a@example.com");
+        ResultOfLogin userB = givenLoggedInUser("logout-revoked-cross-b@example.com");
+        authService.logout(userB.user().id(), userB.refreshToken());
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.logout(userA.user().id(), userB.refreshToken())
+        );
+    }
+
+    @Test
+    void logout_with_a_random_user_id_and_a_valid_token_should_throw_unauthorized() {
+        ResultOfLogin session = givenLoggedInUser("logout-random-user-id@example.com");
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.logout(UUID.randomUUID(), session.refreshToken())
+        );
+
+        assertThat(isRevoked(session.refreshToken())).isFalse();
+    }
+
+    @Test
+    void logout_with_another_users_token_should_leave_the_owner_able_to_refresh() {
+        ResultOfLogin userA = givenLoggedInUser("logout-refresh-a@example.com");
+        ResultOfLogin userB = givenLoggedInUser("logout-refresh-b@example.com");
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.logout(userA.user().id(), userB.refreshToken())
+        );
+
+        RefreshedTokens refreshed = authService.refreshAccessToken(userB.refreshToken());
+        assertThat(refreshed.accessToken()).isNotBlank();
+    }
+
+    @Test
+    void logout_with_another_users_unknown_token_should_do_nothing() {
+        ResultOfLogin userA = givenLoggedInUser("logout-unknown-cross-a@example.com");
+
+        assertThatCode(() -> authService.logout(userA.user().id(), "never-issued-token"))
+            .doesNotThrowAnyException();
+    }
+
+    @Test
+    void logout_with_a_null_user_id_should_throw_constraint_violation() {
+        ResultOfLogin session = givenLoggedInUser("logout-null-user-id@example.com");
+
+        assertThrows(
+            ConstraintViolationException.class,
+            () -> authService.logout(null, session.refreshToken())
+        );
     }
 
     ///////////////////////////////////////////// REFRESH ACCESS TOKEN /////////////////////////////////////////////
@@ -648,7 +731,7 @@ class AuthServiceTest {
         ResultOfLogin first = givenLoggedInUser("reuse@example.com");
         ResultOfLogin second = authService.login(new LoginUser("reuse@example.com", PASSWORD));
 
-        authService.logout(first.refreshToken());
+        authService.logout(first.user().id(), first.refreshToken());
 
         assertThrows(
             UnauthorizedException.class,
@@ -677,7 +760,7 @@ class AuthServiceTest {
         ResultOfLogin victim = givenLoggedInUser("victim@example.com");
         ResultOfLogin bystander = givenLoggedInUser("bystander@example.com");
 
-        authService.logout(victim.refreshToken());
+        authService.logout(victim.user().id(), victim.refreshToken());
         assertThrows(
             UnauthorizedException.class,
             () -> authService.refreshAccessToken(victim.refreshToken())
@@ -689,7 +772,7 @@ class AuthServiceTest {
     @Test
     void refresh_reuse_detection_should_still_allow_a_fresh_login_afterwards() {
         ResultOfLogin session = givenLoggedInUser("recover@example.com");
-        authService.logout(session.refreshToken());
+        authService.logout(session.user().id(), session.refreshToken());
 
         assertThrows(
             UnauthorizedException.class,
@@ -772,7 +855,7 @@ class AuthServiceTest {
         assertThat(isRevoked(session.refreshToken())).isTrue();
         assertThat(isRevoked(refreshed.refreshToken())).isFalse();
 
-        authService.logout(refreshed.refreshToken());
+        authService.logout(session.user().id(), refreshed.refreshToken());
         assertThat(isRevoked(refreshed.refreshToken())).isTrue();
 
         assertThat(countTokensFor(registered.id())).isEqualTo(2L);
@@ -782,7 +865,7 @@ class AuthServiceTest {
     void logging_out_should_prevent_a_subsequent_refresh() {
         ResultOfLogin session = givenLoggedInUser("logout-then-refresh@example.com");
 
-        authService.logout(session.refreshToken());
+        authService.logout(session.user().id(), session.refreshToken());
 
         assertThrows(
             UnauthorizedException.class,

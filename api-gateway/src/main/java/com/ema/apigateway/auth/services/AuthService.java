@@ -123,7 +123,7 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(@NotNull UUID userId, String refreshToken) { // TODO: Update tests
+    public void logout(@NotNull UUID userId, String refreshToken) {
         if(refreshToken == null || refreshToken.isBlank()) {
             log.warn("Logout called with empty refresh token");
             return;
