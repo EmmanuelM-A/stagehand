@@ -16,20 +16,32 @@ import com.ema.apigateway.auth.services.AuthService;
 import com.ema.apigateway.auth.services.JwtService;
 import com.ema.apigateway.auth.services.TokenService;
 import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
-import com.ema.apigateway.exceptions.BadRequestException;
+import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.UnauthorizedException;
-import com.ema.apigateway.exceptions.UnprocessableEntityException;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -42,7 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @ActiveProfiles("test")
 class AuthServiceTest {
 
-    private static final String PASSWORD = "correct-horse-battery-staple";
+    private static final String PASSWORD = "Str0ng!Pass";
 
     @Autowired private AuthService authService;
     @Autowired private UserRepository userRepository;
@@ -51,6 +63,7 @@ class AuthServiceTest {
     @Autowired private TokenService tokenService;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @AfterEach
     @SuppressWarnings("SqlWithoutWhere")
@@ -151,12 +164,24 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_with_an_existing_email_should_throw_bad_request() {
+    void register_should_store_the_email_in_lower_case() {
+        ViewableUser result = givenRegisteredUser("Mixed.Case@Example.COM");
+
+        String storedEmail = jdbcTemplate.queryForObject(
+            "SELECT email FROM users WHERE id = ?", String.class, result.id()
+        );
+
+        assertThat(result.email()).isEqualTo("mixed.case@example.com");
+        assertThat(storedEmail).isEqualTo("mixed.case@example.com");
+    }
+
+    @Test
+    void register_with_an_existing_email_should_throw_conflict() {
         givenRegisteredUser("dup@example.com");
 
         assertThrows(
-            BadRequestException.class,
-            () -> authService.register(new RegisterUser("dup@example.com", "another-password"))
+            ConflictException.class,
+            () -> authService.register(new RegisterUser("dup@example.com", "An0ther!Pass"))
         );
 
         Long rows = jdbcTemplate.queryForObject(
@@ -166,10 +191,120 @@ class AuthServiceTest {
     }
 
     @Test
+    void register_with_an_email_that_differs_only_by_case_should_throw_conflict() {
+        givenRegisteredUser("case@example.com");
+
+        assertThrows(
+            ConflictException.class,
+            () -> authService.register(new RegisterUser("CASE@example.com", "An0ther!Pass"))
+        );
+
+        Long rows = jdbcTemplate.queryForObject("SELECT count(*) FROM users", Long.class);
+        assertThat(rows).isEqualTo(1L);
+    }
+
+    @Test
     void register_should_not_create_a_refresh_token() {
         ViewableUser result = givenRegisteredUser("no-session@example.com");
 
         assertThat(countTokensFor(result.id())).isZero();
+    }
+
+    @Test
+    void register_with_null_data_should_throw_constraint_violation() {
+        assertThrows(ConstraintViolationException.class, () -> authService.register(null));
+    }
+
+    ///////////////////////////////////////////// VALIDATION /////////////////////////////////////////////
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Sh0rt!a",                  // 7 characters
+        "ThisPassw0rd!IsWayTooLong", // 25 characters
+        "passw0rd!",                // no uppercase letter
+        "PASSW0RD!",                // no lowercase letter
+        "Password!",                // no digit
+        "Passw0rdd",                // no special character
+        "Passw0rd#",                // special character outside the allowed set
+        "Pass w0rd!",               // contains a space
+        "   ",                      // blank
+        ""                          // empty
+    })
+    void register_with_an_invalid_password_should_throw_constraint_violation_and_create_no_user(String password) {
+        assertThrows(
+            ConstraintViolationException.class,
+            () -> authService.register(new RegisterUser("invalid-pw@example.com", password))
+        );
+
+        Long rows = jdbcTemplate.queryForObject("SELECT count(*) FROM users", Long.class);
+        assertThat(rows).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Passw0r!",             // exactly 8 characters
+        "Passw0rd!Passw0rd!Pa"  // exactly 20 characters
+    })
+    void register_with_a_password_on_the_length_boundary_should_succeed(String password) {
+        String email = "boundary-" + UUID.randomUUID() + "@example.com";
+
+        ViewableUser result = authService.register(new RegisterUser(email, password));
+
+        assertThat(result.id()).isNotNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "not-an-email",
+        "missing@",
+        "@example.com",
+        "   ",
+        ""
+    })
+    void register_with_an_invalid_email_should_throw_constraint_violation_and_create_no_user(String email) {
+        assertThrows(
+            ConstraintViolationException.class,
+            () -> authService.register(new RegisterUser(email, PASSWORD))
+        );
+
+        Long rows = jdbcTemplate.queryForObject("SELECT count(*) FROM users", Long.class);
+        assertThat(rows).isZero();
+    }
+
+    @Test
+    void register_with_an_email_longer_than_255_characters_should_throw_constraint_violation() {
+        String longEmail = "a".repeat(250) + "@example.com";
+
+        assertThrows(
+            ConstraintViolationException.class,
+            () -> authService.register(new RegisterUser(longEmail, PASSWORD))
+        );
+    }
+
+    @Test
+    void register_with_null_fields_should_throw_constraint_violation() {
+        assertThrows(
+            ConstraintViolationException.class,
+            () -> authService.register(new RegisterUser(null, null))
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"   ", ""})
+    void login_with_a_blank_email_should_throw_constraint_violation(String email) {
+        assertThrows(
+            ConstraintViolationException.class,
+            () -> authService.login(new LoginUser(email, PASSWORD))
+        );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"   ", ""})
+    void login_with_a_blank_password_should_throw_constraint_violation(String password) {
+        assertThrows(
+            ConstraintViolationException.class,
+            () -> authService.login(new LoginUser("blank-pw@example.com", password))
+        );
     }
 
     ///////////////////////////////////////////// LOGIN /////////////////////////////////////////////
@@ -184,6 +319,15 @@ class AuthServiceTest {
         assertThat(result.user().email()).isEqualTo("login@example.com");
         assertThat(result.accessToken()).isNotBlank();
         assertThat(result.refreshToken()).isNotBlank();
+    }
+
+    @Test
+    void login_with_a_different_email_casing_should_succeed() {
+        ViewableUser registered = givenRegisteredUser("casing@example.com");
+
+        ResultOfLogin result = authService.login(new LoginUser("CASING@Example.com", PASSWORD));
+
+        assertThat(result.user().id()).isEqualTo(registered.id());
     }
 
     @Test
@@ -225,11 +369,22 @@ class AuthServiceTest {
             UnauthorizedException.class,
             () -> authService.login(new LoginUser("nobody@example.com", PASSWORD))
         );
-
     }
 
     @Test
-    void login_with_a_wrong_password_should_throw_the_same_error_as_an_unknown_email() {
+    void login_with_a_wrong_password_should_throw_unauthorized_and_issue_no_token() {
+        ViewableUser registered = givenRegisteredUser("wrong-pw-count@example.com");
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.login(new LoginUser("wrong-pw-count@example.com", "not-the-password"))
+        );
+
+        assertThat(countTokensFor(registered.id())).isZero();
+    }
+
+    @Test
+    void login_with_a_wrong_password_should_throw_the_same_status_as_an_unknown_email() {
         givenRegisteredUser("wrong-pw@example.com");
 
         UnauthorizedException wrongPassword = assertThrows(
@@ -241,7 +396,7 @@ class AuthServiceTest {
             () -> authService.login(new LoginUser("nobody@example.com", PASSWORD))
         );
 
-        assertThat(wrongPassword.getMessage()).isEqualTo(unknownEmail.getMessage());  // no user enumeration
+        assertThat(wrongPassword.getStatusCode()).isEqualTo(unknownEmail.getStatusCode()); // no user enumeration
     }
 
     @Test
@@ -253,6 +408,11 @@ class AuthServiceTest {
         assertThat(countTokensFor(first.user().id())).isEqualTo(2L);
         assertThat(isRevoked(first.refreshToken())).isFalse();
         assertThat(isRevoked(second.refreshToken())).isFalse();
+    }
+
+    @Test
+    void login_with_null_data_should_throw_constraint_violation() {
+        assertThrows(ConstraintViolationException.class, () -> authService.login(null));
     }
 
     ///////////////////////////////////////////// LOGOUT /////////////////////////////////////////////
@@ -308,6 +468,16 @@ class AuthServiceTest {
         assertThat(isRevoked(session.refreshToken())).isTrue();
     }
 
+    @Test
+    void logout_should_not_revoke_other_users_tokens() {
+        ResultOfLogin leaving = givenLoggedInUser("leaving@example.com");
+        ResultOfLogin staying = givenLoggedInUser("staying@example.com");
+
+        authService.logout(leaving.refreshToken());
+
+        assertThat(isRevoked(staying.refreshToken())).isFalse();
+    }
+
     ///////////////////////////////////////////// REFRESH ACCESS TOKEN /////////////////////////////////////////////
 
     @Test
@@ -337,6 +507,20 @@ class AuthServiceTest {
         assertThat(stored).isPresent();
         assertThat(stored.get().isRevoked()).isFalse();
         assertThat(countTokensFor(session.user().id())).isEqualTo(2L);
+    }
+
+    @Test
+    void refresh_should_use_the_role_stored_in_the_database() {
+        ResultOfLogin session = givenLoggedInUser("promoted@example.com");
+
+        jdbcTemplate.update(
+            "UPDATE users SET role = ? WHERE id = ?", UserRole.ADMIN.name(), session.user().id()
+        );
+
+        RefreshedTokens refreshed = authService.refreshAccessToken(session.refreshToken());
+
+        assertThat(jwtService.verifyAccessToken(refreshed.accessToken()).userRole())
+            .isEqualTo(UserRole.ADMIN);
     }
 
     @Test
@@ -390,19 +574,40 @@ class AuthServiceTest {
     }
 
     @Test
-    void refresh_with_a_malformed_token_should_throw_unprocessable_entity() {
+    void refresh_with_a_malformed_token_should_throw_unauthorized() {
         assertThrows(
-            UnprocessableEntityException.class,
+            UnauthorizedException.class,
             () -> authService.refreshAccessToken("not-a-jwt")
         );
     }
 
     @Test
-    void refresh_with_a_null_token_should_throw_unprocessable_entity() {
+    void refresh_with_a_null_token_should_throw_unauthorized() {
         assertThrows(
-            UnprocessableEntityException.class,
+            UnauthorizedException.class,
             () -> authService.refreshAccessToken(null)
         );
+    }
+
+    @Test
+    void refresh_with_a_blank_token_should_throw_unauthorized() {
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.refreshAccessToken("   ")
+        );
+    }
+
+    @Test
+    void refresh_with_an_access_token_should_throw_unauthorized_and_leave_the_session_intact() {
+        ResultOfLogin session = givenLoggedInUser("access-as-refresh@example.com");
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.refreshAccessToken(session.accessToken())
+        );
+
+        assertThat(isRevoked(session.refreshToken())).isFalse();
+        assertThat(countTokensFor(session.user().id())).isEqualTo(1L);
     }
 
     @Test
@@ -415,18 +620,22 @@ class AuthServiceTest {
             () -> authService.refreshAccessToken(orphan.token())
         );
     }
+
     @Test
     void refresh_with_a_token_whose_subject_does_not_own_the_stored_row_should_throw_unauthorized() {
         ViewableUser owner = givenRegisteredUser("owner@example.com");
         ViewableUser other = givenRegisteredUser("other@example.com");
 
         // JWT is signed for "other", but the stored row belongs to "owner".
+        // saveRefreshToken requires a transaction, so the insert runs inside a template.
         GeneratedToken mismatched = jwtService.generateRefreshToken(other.id());
-        refreshTokenRepository.saveRefreshToken(new RefreshToken(
-            owner.id(),
-            tokenService.hashToken(mismatched.token()),
-            mismatched.expiresAt()
-        ));
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+            refreshTokenRepository.saveRefreshToken(new RefreshToken(
+                owner.id(),
+                tokenService.hashToken(mismatched.token()),
+                mismatched.expiresAt()
+            ))
+        );
 
         assertThrows(
             UnauthorizedException.class,
@@ -478,6 +687,23 @@ class AuthServiceTest {
     }
 
     @Test
+    void refresh_reuse_detection_should_still_allow_a_fresh_login_afterwards() {
+        ResultOfLogin session = givenLoggedInUser("recover@example.com");
+        authService.logout(session.refreshToken());
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.refreshAccessToken(session.refreshToken())
+        );
+
+        ResultOfLogin newSession = authService.login(new LoginUser("recover@example.com", PASSWORD));
+        RefreshedTokens refreshed = authService.refreshAccessToken(newSession.refreshToken());
+
+        assertThat(refreshed.accessToken()).isNotBlank();
+        assertThat(isRevoked(refreshed.refreshToken())).isFalse();
+    }
+
+    @Test
     void refresh_should_throw_when_the_user_no_longer_exists() {
         ResultOfLogin session = givenLoggedInUser("deleted@example.com");
 
@@ -489,6 +715,48 @@ class AuthServiceTest {
         );
 
         assertThat(isRevoked(session.refreshToken())).isFalse(); // rolled back
+    }
+
+    @Test
+    void refresh_with_the_same_token_concurrently_should_succeed_only_once() throws Exception {
+        ResultOfLogin session = givenLoggedInUser("race@example.com");
+
+        int attempts = 2;
+        ExecutorService executor = Executors.newFixedThreadPool(attempts);
+        CountDownLatch ready = new CountDownLatch(attempts);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<RefreshedTokens>> futures = new ArrayList<>();
+
+        try {
+            for(int i = 0; i < attempts; i++) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return authService.refreshAccessToken(session.refreshToken());
+                }));
+            }
+
+            ready.await();
+            start.countDown();
+
+            List<RefreshedTokens> successes = new ArrayList<>();
+            int rejected = 0;
+
+            for(Future<RefreshedTokens> future : futures) {
+                try {
+                    successes.add(future.get(30, TimeUnit.SECONDS));
+                } catch (ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(UnauthorizedException.class);
+                    rejected++;
+                }
+            }
+
+            assertThat(successes).hasSize(1);
+            assertThat(rejected).isEqualTo(1);
+            assertThat(isRevoked(successes.get(0).refreshToken())).isTrue(); // reuse detection killed the family
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     ///////////////////////////////////////////// LIFECYCLE /////////////////////////////////////////////
