@@ -39,7 +39,7 @@ public class BearerAuthentication implements Authentication {
 
         AccessTokenPayload payload = jwtService.verifyAccessToken(accessToken);
 
-        User user = userRepository.findById(payload.userId())
+        User user = userRepository.findUserById(payload.userId())
             .orElseThrow(() -> new UnauthorizedException(
                 "The user stored in the access token cannot be found",
                 "USER_NOT_FOUND"
