@@ -4,12 +4,15 @@ import com.ema.apigateway.auth.domain.AccessTokenPayload;
 import com.ema.apigateway.auth.domain.GeneratedToken;
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.config.settings.AuthSettings;
-import com.ema.apigateway.exceptions.UnprocessableEntityException;
+import com.ema.apigateway.exceptions.UnauthorizedException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.annotation.Validated;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +22,7 @@ import java.util.Date;
 import java.util.UUID;
 
 @Service
+@Validated
 public class JwtService {
     private final AuthSettings authSettings;
     private final SecretKey accessTokenKey;
@@ -30,7 +34,7 @@ public class JwtService {
         this.refreshTokenKey = Keys.hmacShaKeyFor(authSettings.refreshTokenSecret().getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateAccessToken(AccessTokenPayload payload) {
+    public String generateAccessToken(@NotNull AccessTokenPayload payload) {
         Instant now = Instant.now();
 
         return Jwts.builder()
@@ -46,7 +50,7 @@ public class JwtService {
 
     public AccessTokenPayload verifyAccessToken(String accessToken) {
         if(accessToken == null || accessToken.trim().isEmpty()) {
-            throw new UnprocessableEntityException(
+            throw new UnauthorizedException(
                 "Access token is required",
                 "INVALID_ACCESS_TOKEN"
             );
@@ -54,14 +58,22 @@ public class JwtService {
 
         Claims claims = extractClaims(accessToken, accessTokenKey);
 
-        return new AccessTokenPayload(
-            UUID.fromString(claims.getSubject()),
-            UserRole.valueOf(claims.get("role", String.class)),
-            claims.get("email", String.class)
-        );
+        try {
+            return new AccessTokenPayload(
+                UUID.fromString(claims.getSubject()),
+                UserRole.valueOf(claims.get("role", String.class)),
+                claims.get("email", String.class)
+            );
+        } catch (IllegalArgumentException | NullPointerException exc) {
+            throw new UnauthorizedException(
+                "Access token contains invalid claims",
+                "INVALID_ACCESS_TOKEN",
+                exc
+            );
+        }
     }
 
-    public GeneratedToken generateRefreshToken(UUID userId) {
+    public GeneratedToken generateRefreshToken(@NotNull UUID userId) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(authSettings.refreshTokenExpiryDays(), ChronoUnit.DAYS);
 
@@ -73,12 +85,13 @@ public class JwtService {
             .signWith(refreshTokenKey)
             .compact();
 
-        return new GeneratedToken(refreshToken, expiresAt); // DO NOT REMOVE expiresAt!! Needed elsewhere
+        return new GeneratedToken(refreshToken, expiresAt); // DO NOT REMOVE expiresAt!! Needed elsewhere!!
     }
+
 
     public UUID verifyRefreshToken(String refreshToken) {
         if(refreshToken == null || refreshToken.isBlank()) {
-            throw new UnprocessableEntityException(
+            throw new UnauthorizedException(
                 "Refresh token is required",
                 "INVALID_REFRESH_TOKEN"
             );
@@ -86,10 +99,18 @@ public class JwtService {
 
         Claims claims = extractClaims(refreshToken, refreshTokenKey);
 
-        return UUID.fromString(claims.getSubject());
+        try {
+            return UUID.fromString(claims.getSubject());
+        } catch (IllegalArgumentException | NullPointerException exc) {
+            throw new UnauthorizedException(
+                "Refresh token contains invalid claims",
+                "INVALID_REFRESH_TOKEN",
+                exc
+            );
+        }
     }
 
-    private Claims extractClaims(String jwtToken, SecretKey key) {
+    private Claims extractClaims(@NotBlank String jwtToken, @NotNull SecretKey key) {
         try {
             return Jwts.parser()
                 .verifyWith(key)
@@ -97,9 +118,9 @@ public class JwtService {
                 .parseSignedClaims(jwtToken)
                 .getPayload();
         } catch (JwtException | IllegalArgumentException exc) {
-            throw new UnprocessableEntityException(
+            throw new UnauthorizedException(
                 "Error occurred whilst verifying JWT token",
-                "JWT_VERIFICATION_FAILED",
+                "INVALID_JWT_TOKEN",
                 exc
             );
         }
