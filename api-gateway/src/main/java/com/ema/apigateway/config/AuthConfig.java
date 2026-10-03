@@ -5,6 +5,7 @@ import com.ema.apigateway.auth.services.BCryptEncoder;
 import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
 import com.ema.apigateway.exceptions.UnauthorizedException;
 import com.ema.apigateway.middlewares.AuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -50,6 +51,11 @@ public class AuthConfig {
                 // Everything else requires authentication
                 .anyRequest()
                     .authenticated()
+            )
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
+                })
             )
             .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
