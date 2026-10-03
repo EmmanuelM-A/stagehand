@@ -15,7 +15,6 @@ import com.ema.apigateway.responses.SuccessResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,7 +25,6 @@ import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/auth")
-@Slf4j
 public class AuthController {
     private final AuthService authService;
     private final CookieService cookieService;
@@ -51,8 +49,6 @@ public class AuthController {
     ) {
         ViewableUser registeredUser = authService.register(body);
 
-        log.info("New user registered with the email: '{}'", registeredUser.email());
-
         return ApiResponse.success(
             HttpStatus.CREATED,
             "User registration successful",
@@ -71,14 +67,8 @@ public class AuthController {
             serverSettings.refreshCookieName(),
             result.refreshToken(),
             response,
-            CookieConfig.createHttpOnlySecureConfig(
-                authSettings.cookiePath(),
-                Duration.ofDays(authSettings.refreshTokenExpiryDays()),
-                authSettings.sameSitePolicy()
-            )
+            refreshCookieConfig()
         );
-
-        log.info("The user '{}' logged in successfully", result.user().email());
 
         return ApiResponse.success(
             HttpStatus.OK,
@@ -102,19 +92,11 @@ public class AuthController {
             throw new UnauthorizedException("Refresh token is required", "MISSING_REFRESH_TOKEN");
         }
 
-        authService.logout(refreshToken.get());
-
-        cookieService.clearCookie(
-            serverSettings.refreshCookieName(),
-            response,
-            CookieConfig.createHttpOnlySecureConfig(
-                authSettings.cookiePath(),
-                Duration.ofDays(authSettings.refreshTokenExpiryDays()),
-                authSettings.sameSitePolicy()
-            )
-        );
-
-        log.info("The user '{}' has logged out", authenticatedUser.email());
+        try {
+            authService.logout(authenticatedUser.userId(), refreshToken.get());
+        } finally {
+            cookieService.clearCookie(serverSettings.refreshCookieName(), response, refreshCookieConfig());
+        }
 
         return ApiResponse.success(
             HttpStatus.OK,
@@ -142,19 +124,21 @@ public class AuthController {
             serverSettings.refreshCookieName(),
             refreshedTokens.refreshToken(),
             response,
-            CookieConfig.createHttpOnlySecureConfig(
-                authSettings.cookiePath(),
-                Duration.ofDays(authSettings.refreshTokenExpiryDays()),
-                authSettings.sameSitePolicy()
-            )
+            refreshCookieConfig()
         );
-
-        log.info("Access token have been refresh for the user");
 
         return ApiResponse.success(
             HttpStatus.OK,
             "Access token refreshed successfully",
             new RefreshResponse(refreshedTokens.accessToken())
+        );
+    }
+
+    private CookieConfig refreshCookieConfig() {
+        return CookieConfig.createHttpOnlySecureConfig(
+            authSettings.cookiePath(),
+            Duration.ofDays(authSettings.refreshTokenExpiryDays()),
+            authSettings.sameSitePolicy()
         );
     }
 }
