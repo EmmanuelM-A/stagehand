@@ -123,7 +123,7 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(String refreshToken) {
+    public void logout(@NotNull UUID userId, String refreshToken) { // TODO: Update tests
         if(refreshToken == null || refreshToken.isBlank()) {
             log.warn("Logout called with empty refresh token");
             return;
@@ -139,6 +139,15 @@ public class AuthService {
         }
 
         RefreshToken storedToken = tokenFound.get();
+
+        if(!storedToken.getUserId().equals(userId)) {
+            log.warn(
+                "The user '{}' attempted to log out with a refresh token owned by the user '{}'",
+                userId,
+                storedToken.getUserId()
+            );
+            throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
+        }
 
         log.debug("Found refresh token for the user '{}'", storedToken.getUserId());
 
