@@ -1,6 +1,7 @@
 package com.ema.apigateway.middlewares;
 
 import com.ema.apigateway.auth.services.interfaces.Authentication;
+import com.ema.apigateway.exceptions.ApiException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,11 +21,14 @@ import java.io.IOException;
 @Slf4j
 public class AuthenticationFilter extends OncePerRequestFilter {
     private final Authentication authentication;
+    private final HandlerExceptionResolver handlerExceptionResolver;
 
     public AuthenticationFilter(
-        Authentication authentication
+        Authentication authentication,
+        @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver
     ) {
         this.authentication = authentication;
+        this.handlerExceptionResolver = handlerExceptionResolver;
     }
 
     @Override
@@ -43,10 +47,13 @@ public class AuthenticationFilter extends OncePerRequestFilter {
 
         String accessToken = authHeader.substring(7);
 
-        UsernamePasswordAuthenticationToken authToken = authentication.authenticate(accessToken);
-
-        SecurityContextHolder.getContext().setAuthentication(authToken);
-
-        filterChain.doFilter(request, response);
+        try {
+            UsernamePasswordAuthenticationToken authToken = authentication.authenticate(accessToken);
+            SecurityContextHolder.getContext().setAuthentication(authToken);
+            filterChain.doFilter(request, response);
+        } catch (ApiException e) {
+            SecurityContextHolder.clearContext();
+            handlerExceptionResolver.resolveException(request, response, null, e);
+        }
     }
 }
