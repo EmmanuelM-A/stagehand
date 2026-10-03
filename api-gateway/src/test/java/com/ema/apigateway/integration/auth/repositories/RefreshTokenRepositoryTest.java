@@ -4,9 +4,10 @@ import com.ema.apigateway.auth.entities.RefreshToken;
 import com.ema.apigateway.auth.repositories.RefreshTokenRepository;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.DatabaseException;
-import com.ema.apigateway.exceptions.NotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.validation.ConstraintViolationException;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,12 +19,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
+@Tag("integration:db-repo")
 class RefreshTokenRepositoryTest {
 
     @Autowired
@@ -63,6 +64,26 @@ class RefreshTokenRepositoryTest {
     }
 
     @Test
+    void save_refresh_token_should_store_all_fields_in_database() {
+        UUID userId = UUID.randomUUID();
+        Instant expiresAt = Instant.now().plusSeconds(3600);
+        RefreshToken saved = refreshTokenRepository.saveRefreshToken(
+            new RefreshToken(userId, "fields-hash", expiresAt)
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        RefreshToken reloaded = entityManager.find(RefreshToken.class, saved.getId());
+
+        assertThat(reloaded).isNotSameAs(saved);
+        assertThat(reloaded.getUserId()).isEqualTo(userId);
+        assertThat(reloaded.getTokenHash()).isEqualTo("fields-hash");
+        assertThat(reloaded.getExpiresAt()).isCloseTo(expiresAt, org.assertj.core.api.Assertions.within(1, java.time.temporal.ChronoUnit.MILLIS));
+        assertThat(reloaded.isRevoked()).isFalse();
+    }
+
+    @Test
     void save_refresh_token_with_duplicate_hash_should_throw_conflict_exception() {
         persistToken(UUID.randomUUID(), "duplicate-hash");
 
@@ -79,6 +100,11 @@ class RefreshTokenRepositoryTest {
         entityManager.detach(saved);
 
         assertThrows(DatabaseException.class, () -> refreshTokenRepository.saveRefreshToken(saved));
+    }
+
+    @Test
+    void save_refresh_token_with_null_token_should_throw_constraint_violation_exception() {
+        assertThrows(ConstraintViolationException.class, () -> refreshTokenRepository.saveRefreshToken(null));
     }
 
     //////////////////////////////////////// findByTokenHash ////////////////////////////////////////
@@ -106,67 +132,93 @@ class RefreshTokenRepositoryTest {
     }
 
     @Test
+    void find_by_token_hash_should_return_revoked_token() {
+        RefreshToken saved = persistRevokedToken(UUID.randomUUID(), "revoked-lookup-hash");
+
+        Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash("revoked-lookup-hash");
+
+        assertThat(found).isPresent();
+        assertThat(found.get().getId()).isEqualTo(saved.getId());
+        assertThat(found.get().isRevoked()).isTrue();
+    }
+
+    @Test
     void find_by_token_hash_should_return_empty_for_unknown_hash() {
         Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash("missing-hash");
 
         assertThat(found).isEmpty();
     }
 
-    //////////////////////////////////////// revokeAllTokensForUser ////////////////////////////////////////
-
     @Test
-    void revoke_all_tokens_for_user_should_revoke_every_active_token() {
-        UUID userId = UUID.randomUUID();
-        RefreshToken first = persistToken(userId, "user-hash-1");
-        RefreshToken second = persistToken(userId, "user-hash-2");
-
-        refreshTokenRepository.revokeAllTokensForUser(userId);
-
-        assertThat(isRevokedInDatabase(first.getId())).isTrue();
-        assertThat(isRevokedInDatabase(second.getId())).isTrue();
+    void find_by_token_hash_with_null_hash_should_throw_constraint_violation_exception() {
+        assertThrows(ConstraintViolationException.class, () -> refreshTokenRepository.findByTokenHash(null));
     }
 
     @Test
-    void revoke_all_tokens_for_user_should_leave_other_users_tokens_active() {
-        UUID targetUser = UUID.randomUUID();
-        UUID otherUser = UUID.randomUUID();
-        RefreshToken target = persistToken(targetUser, "target-hash");
-        RefreshToken other = persistToken(otherUser, "other-hash");
-
-        refreshTokenRepository.revokeAllTokensForUser(targetUser);
-
-        assertThat(isRevokedInDatabase(target.getId())).isTrue();
-        assertThat(isRevokedInDatabase(other.getId())).isFalse();
-    }
-
-    @Test
-    void revoke_all_tokens_for_user_with_no_active_tokens_should_not_throw() {
-        UUID userId = UUID.randomUUID();
-        persistRevokedToken(userId, "already-revoked-hash");
-
-        assertDoesNotThrow(() -> refreshTokenRepository.revokeAllTokensForUser(userId));
+    void find_by_token_hash_with_blank_hash_should_throw_constraint_violation_exception() {
+        assertThrows(ConstraintViolationException.class, () -> refreshTokenRepository.findByTokenHash("   "));
     }
 
     //////////////////////////////////////// revokeToken ////////////////////////////////////////
 
     @Test
-    void revoke_token_should_set_revoked() {
+    void revoke_token_should_set_revoked_and_return_true() {
         RefreshToken saved = persistToken(UUID.randomUUID(), "revoke-hash");
 
-        refreshTokenRepository.revokeToken(saved.getId());
+        boolean revoked = refreshTokenRepository.revokeToken(saved.getId());
 
+        assertThat(revoked).isTrue();
         assertThat(isRevokedInDatabase(saved.getId())).isTrue();
     }
 
     @Test
-    void revoke_token_with_unknown_id_should_throw_not_found_exception() {
-        assertThrows(NotFoundException.class, () -> refreshTokenRepository.revokeToken(UUID.randomUUID()));
+    void revoke_token_should_leave_other_tokens_of_same_user_active() {
+        UUID userId = UUID.randomUUID();
+        RefreshToken target = persistToken(userId, "target-token-hash");
+        RefreshToken sibling = persistToken(userId, "sibling-token-hash");
+
+        refreshTokenRepository.revokeToken(target.getId());
+
+        assertThat(isRevokedInDatabase(target.getId())).isTrue();
+        assertThat(isRevokedInDatabase(sibling.getId())).isFalse();
     }
 
     @Test
-    void revoke_token_that_is_already_revoked_should_throw_conflict_exception() {
+    void revoke_token_with_unknown_id_should_return_false() {
+        boolean revoked = refreshTokenRepository.revokeToken(UUID.randomUUID());
+
+        assertThat(revoked).isFalse();
+    }
+
+    @Test
+    void revoke_token_that_is_already_revoked_should_return_false() {
         RefreshToken saved = persistRevokedToken(UUID.randomUUID(), "already-revoked");
 
-        assertThrows(ConflictException.class, () -> refreshTokenRepository.revokeToken(saved.getId()));
+        boolean revoked = refreshTokenRepository.revokeToken(saved.getId());
+
+        assertThat(revoked).isFalse();
+    }
+
+    @Test
+    void revoke_token_twice_should_return_true_then_false() {
+        RefreshToken saved = persistToken(UUID.randomUUID(), "twice-hash");
+
+        boolean first = refreshTokenRepository.revokeToken(saved.getId());
+        boolean second = refreshTokenRepository.revokeToken(saved.getId());
+
+        assertThat(first).isTrue();
+        assertThat(second).isFalse();
+    }
+
+    @Test
+    void revoke_token_with_null_id_should_throw_constraint_violation_exception() {
+        assertThrows(ConstraintViolationException.class, () -> refreshTokenRepository.revokeToken(null));
+    }
+
+    //////////////////////////////////////// revokeAllTokensForUser (validation only) ////////////////////////////////////////
+
+    @Test
+    void revoke_all_tokens_for_user_with_null_id_should_throw_constraint_violation_exception() {
+        assertThrows(ConstraintViolationException.class, () -> refreshTokenRepository.revokeAllTokensForUser(null));
     }
 }

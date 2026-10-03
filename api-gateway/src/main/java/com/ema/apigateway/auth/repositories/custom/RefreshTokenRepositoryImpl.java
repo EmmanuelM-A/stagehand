@@ -88,21 +88,13 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
             entityManager.persist(refreshTokenData);
             entityManager.flush();
             return refreshTokenData;
-        } catch (EntityExistsException e) {
+        } catch (ConstraintViolationException e) {
             throw new ConflictException(
                 "A refresh token with the same hash already exists",
                 "REFRESH_TOKEN_DUPLICATE",
                 e
             );
         } catch (PersistenceException e) {
-            if(e.getCause() instanceof ConstraintViolationException) {
-                throw new ConflictException(
-                    "A refresh token with the same hash already exists",
-                    "REFRESH_TOKEN_DUPLICATE",
-                    e
-                );
-            }
-
             throw new DatabaseException(
                 "An error occurred whilst saving the refresh token",
                 "TOKEN_SAVE_ERROR",
