@@ -48,7 +48,7 @@ class BearerAuthenticationTest {
         given(user.getId()).willReturn(userId);
         given(user.getEmail()).willReturn(email);
         given(user.getRole()).willReturn(role);
-        given(userRepository.findById(userId)).willReturn(Optional.of(user));
+        given(userRepository.findUserById(userId)).willReturn(Optional.of(user));
     }
 
     @Test
@@ -105,7 +105,7 @@ class BearerAuthenticationTest {
 
         bearerAuthentication.authenticate(ACCESS_TOKEN);
 
-        then(userRepository).should().findById(userId);
+        then(userRepository).should().findUserById(userId);
     }
 
     @Test
@@ -156,7 +156,7 @@ class BearerAuthenticationTest {
         UUID userId = UUID.randomUUID();
         given(jwtService.verifyAccessToken(ACCESS_TOKEN))
                 .willReturn(new AccessTokenPayload(userId, UserRole.USER, "user@example.com"));
-        given(userRepository.findById(userId)).willReturn(Optional.empty());
+        given(userRepository.findUserById(userId)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> bearerAuthentication.authenticate(ACCESS_TOKEN))
                 .isInstanceOf(ApiException.class)
