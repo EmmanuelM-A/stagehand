@@ -16,6 +16,7 @@
     <modules>
         <module>api-gateway</module>
         <module>worker-service</module>
+        <module>shared</module>
     </modules>
     <packaging>pom</packaging>
     <url/>
