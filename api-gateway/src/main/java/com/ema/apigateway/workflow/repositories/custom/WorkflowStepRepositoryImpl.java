@@ -103,6 +103,26 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
+    public List<WorkflowStep> listWorkflowStepsForWorkflow(UUID workflowId) {
+        try {
+            return entityManager.createQuery(
+                "SELECT step FROM WorkflowStep step " +
+                "WHERE step.workflowId = :workflowId " +
+                "ORDER BY step.stepOrder ASC",
+                WorkflowStep.class
+            )
+            .setParameter("workflowId", workflowId)
+            .getResultList();
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst retrieving all workflow steps for a workflow",
+                "ERROR_RETRIEVING_WORKFLOW_STEPS",
+                e
+            );
+        }
+    }
+
+    @Override
     public List<WorkflowStep> updateMany(List<WorkflowStep> updatedWorkflowSteps, UUID workflowId) {
         if (updatedWorkflowSteps == null || updatedWorkflowSteps.isEmpty()) return List.of();
 

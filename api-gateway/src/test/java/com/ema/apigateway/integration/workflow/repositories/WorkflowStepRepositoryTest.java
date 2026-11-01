@@ -253,6 +253,77 @@ class WorkflowStepRepositoryTest {
     }
 
     @Test
+    void list_all_workflow_steps_for_workflow_should_return_steps_ordered_by_step_order() {
+        Workflow workflow = persistWorkflow();
+        persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 3, StepType.NOTIFY));
+        persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.VALIDATE));
+        persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 2, StepType.TRANSFORM));
+
+        clearPersistenceContext();
+
+        List<WorkflowStep> steps = workflowStepRepository.listWorkflowStepsForWorkflow(workflow.getId());
+
+        assertThat(steps).extracting(WorkflowStep::getStepOrder).containsExactly(1, 2, 3);
+        assertThat(steps).extracting(WorkflowStep::getStepType)
+            .containsExactly(StepType.VALIDATE, StepType.TRANSFORM, StepType.NOTIFY);
+    }
+
+    @Test
+    void list_all_workflow_steps_for_workflow_should_return_every_step_without_paging() {
+        Workflow workflow = persistWorkflow();
+        int totalSteps = repositorySettings.bulkInsertionBatchSize() + 1;
+        for (int i = 0; i < totalSteps; i++) {
+            persistAndFlush(buildWorkflowStepEntity(workflow.getId(), i, StepType.VALIDATE));
+        }
+
+        clearPersistenceContext();
+
+        List<WorkflowStep> steps = workflowStepRepository.listWorkflowStepsForWorkflow(workflow.getId());
+
+        assertThat(steps).hasSize(totalSteps);
+        assertThat(steps.get(0).getStepOrder()).isEqualTo(0);
+        assertThat(steps.get(totalSteps - 1).getStepOrder()).isEqualTo(totalSteps - 1);
+    }
+
+    @Test
+    void list_all_workflow_steps_for_workflow_should_only_include_steps_for_that_workflow() {
+        Workflow workflowA = persistWorkflow();
+        Workflow workflowB = persistWorkflow();
+
+        persistAndFlush(buildWorkflowStepEntity(workflowA.getId(), 1, StepType.VALIDATE));
+        persistAndFlush(buildWorkflowStepEntity(workflowA.getId(), 2, StepType.TRANSFORM));
+        persistAndFlush(buildWorkflowStepEntity(workflowB.getId(), 1, StepType.VALIDATE));
+
+        clearPersistenceContext();
+
+        List<WorkflowStep> steps = workflowStepRepository.listWorkflowStepsForWorkflow(workflowA.getId());
+
+        assertThat(steps).hasSize(2);
+        assertThat(steps).allMatch(step -> step.getWorkflowId().equals(workflowA.getId()));
+    }
+
+    @Test
+    void list_all_workflow_steps_for_workflow_should_return_empty_list_for_workflow_with_no_steps() {
+        Workflow workflow = persistWorkflow();
+
+        List<WorkflowStep> steps = workflowStepRepository.listWorkflowStepsForWorkflow(workflow.getId());
+
+        assertThat(steps).isEmpty();
+    }
+
+    @Test
+    void list_all_workflow_steps_for_workflow_should_return_empty_list_for_non_existent_workflow_id() {
+        List<WorkflowStep> steps = workflowStepRepository.listWorkflowStepsForWorkflow(UUID.randomUUID());
+
+        assertThat(steps).isEmpty();
+    }
+
+    @Test
+    void list_all_workflow_steps_for_workflow_should_throw_constraint_violation_for_null_id() {
+        assertThrows(ConstraintViolationException.class, () -> workflowStepRepository.listWorkflowStepsForWorkflow(null));
+    }
+
+    @Test
     void update_many_should_persist_updated_fields_to_database() {
         Workflow workflow = persistWorkflow();
         WorkflowStep step1 = persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.VALIDATE));

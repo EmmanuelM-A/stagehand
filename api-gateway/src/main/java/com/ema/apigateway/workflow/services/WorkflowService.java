@@ -207,7 +207,7 @@ public class WorkflowService {
         }
 
         Map<UUID, Integer> finalOrders = new HashMap<>();
-        for (WorkflowStep existing : workflowStepRepository.findByWorkflowId(workflowId)) {
+        for (WorkflowStep existing : workflowStepRepository.listWorkflowStepsForWorkflow(workflowId)) {
             finalOrders.put(existing.getId(), existing.getStepOrder());
         }
 

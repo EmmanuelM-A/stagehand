@@ -28,12 +28,19 @@ public interface WorkflowStepRepositoryCustom {
     Optional<WorkflowStep> findWorkflowStepById(@NotNull UUID workflowId);
 
     /**
-     * Finds WorkflowStep entities associated with a specific Workflow ID.
+     * Finds WorkflowStep entities associated with a specific Workflow ID with pagination.
      * @param workflowId The UUID of the Workflow whose steps are to be retrieved.
      * @param pageable Pageable object for pagination and sorting.
      * @return List of paginated WorkflowStep entities associated with the specified Workflow ID.
      */
     Page<WorkflowStep> listWorkflowStepsForWorkflow(@NotNull UUID workflowId, @NotNull Pageable pageable);
+
+    /**
+     * Finds all WorkflowStep entities associated with a specific Workflow ID without pagination.
+     * @param workflowId The UUID of the Workflow whose steps are to be retrieved.
+     * @return List of all WorkflowStep entities associated with the specified Workflow ID.
+     */
+    List<WorkflowStep> listWorkflowStepsForWorkflow(@NotNull UUID workflowId);
 
     /**
      * Updates multiple WorkflowStep entities in the database.
