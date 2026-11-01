@@ -1,10 +1,13 @@
 package com.ema.apigateway.workflow.dto;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+
 import java.util.Optional;
 import java.util.UUID;
 
 public record UpdateWorkflowStep(
-    UUID id,
-    Optional<Integer> newStepOrder,
+    @NotNull UUID id,
+    Optional<@PositiveOrZero Integer> newStepOrder,
     Optional<String> newConfig
 ) {}

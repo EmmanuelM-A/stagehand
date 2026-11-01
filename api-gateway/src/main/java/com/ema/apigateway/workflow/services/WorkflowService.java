@@ -206,7 +206,12 @@ public class WorkflowService {
             );
         }
 
-        List<WorkflowStep> updatedSteps = new ArrayList<>();
+        Map<UUID, Integer> finalOrders = new HashMap<>();
+        for (WorkflowStep existing : workflowStepRepository.findByWorkflowId(workflowId)) {
+            finalOrders.put(existing.getId(), existing.getStepOrder());
+        }
+
+        List<WorkflowStep> originalSteps = new ArrayList<>();
 
         for(UpdateWorkflowStep step : steps) {
             WorkflowStep originalStep = verifyWorkflowStepExists(step.id());
@@ -218,7 +223,32 @@ public class WorkflowService {
                 );
             }
 
-            originalStep.setStepOrder(step.newStepOrder().orElse(originalStep.getStepOrder()));
+            int newOrder = step.newStepOrder().orElse(originalStep.getStepOrder());
+            if (newOrder < 0) {
+                throw new BadRequestException(
+                    "Workflow step order cannot be negative",
+                    "INVALID_WORKFLOW_STEP_ORDER"
+                );
+            }
+
+            finalOrders.put(originalStep.getId(), newOrder);
+            originalSteps.add(originalStep);
+        }
+
+        if (new HashSet<>(finalOrders.values()).size() != finalOrders.size()) {
+            throw new BadRequestException(
+                "Workflow step orders must be unique within a workflow",
+                "DUPLICATE_WORKFLOW_STEP_ORDER"
+            );
+        }
+
+        List<WorkflowStep> updatedSteps = new ArrayList<>();
+
+        for (int i = 0; i < steps.size(); i++) {
+            UpdateWorkflowStep step = steps.get(i);
+            WorkflowStep originalStep = originalSteps.get(i);
+
+            originalStep.setStepOrder(finalOrders.get(originalStep.getId()));
             originalStep.setConfig(step.newConfig().orElse(originalStep.getConfig()));
 
             updatedSteps.add(originalStep);

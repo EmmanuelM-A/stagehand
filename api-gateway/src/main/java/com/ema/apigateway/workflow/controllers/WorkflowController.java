@@ -4,9 +4,10 @@ import com.ema.apigateway.auth.domain.AuthenticatedUser;
 import com.ema.apigateway.responses.ApiResponse;
 import com.ema.apigateway.responses.SuccessResponse;
 import com.ema.apigateway.workflow.dto.*;
-import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.apigateway.workflow.services.WorkflowService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -48,10 +49,10 @@ public class WorkflowController {
     @GetMapping("/{workflowId}")
     public ResponseEntity<SuccessResponse<ViewableWorkflow>> getWorkflowById(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
-        @PathVariable String workflowId
+        @PathVariable UUID workflowId
     ) {
         ViewableWorkflow workflow = workflowService.getWorkflowById(
-            UUID.fromString(workflowId), authenticatedUser.userId()
+            workflowId, authenticatedUser.userId()
         );
 
         return ApiResponse.success(
@@ -80,11 +81,11 @@ public class WorkflowController {
     @GetMapping("/{workflowId}/steps")
     public ResponseEntity<SuccessResponse<Page<ViewableWorkflowStep>>> listWorkflowStepsForWorkflow(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
-        @PathVariable String workflowId,
+        @PathVariable UUID workflowId,
         @PageableDefault(size = 10) Pageable paginate
     ) {
         Page<ViewableWorkflowStep> steps = workflowService.getStepsForWorkflow(
-            UUID.fromString(workflowId), authenticatedUser.userId(), paginate
+            workflowId, authenticatedUser.userId(), paginate
         );
 
         return ApiResponse.success(
@@ -97,11 +98,11 @@ public class WorkflowController {
     @PatchMapping("/{workflowId}")
     public ResponseEntity<SuccessResponse<ViewableWorkflow>> updateWorkflow(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
-        @PathVariable String workflowId,
+        @PathVariable UUID workflowId,
         @Valid @RequestBody UpdateWorkflow body
     ) {
         ViewableWorkflow updatedWorkflow = workflowService.updateWorkflow(
-            body, authenticatedUser.userId(), UUID.fromString(workflowId)
+            body, authenticatedUser.userId(), workflowId
         );
 
         return ApiResponse.success(
@@ -112,14 +113,17 @@ public class WorkflowController {
     }
 
     @PatchMapping("/{workflowId}/steps")
-    public ResponseEntity<SuccessResponse<List<WorkflowStep>>> updateWorkflowSteps(
+    public ResponseEntity<SuccessResponse<List<ViewableWorkflowStep>>> updateWorkflowSteps(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
-        @PathVariable String workflowId,
-        @Valid @RequestBody List<UpdateWorkflowStep> body
+        @PathVariable UUID workflowId,
+        @RequestBody @NotEmpty List<@NotNull @Valid UpdateWorkflowStep> body
     ) {
-        List<WorkflowStep> updatedSteps = workflowService.updateWorkflowSteps(
-            authenticatedUser.userId(), UUID.fromString(workflowId), body
-        );
+        List<ViewableWorkflowStep> updatedSteps = workflowService.updateWorkflowSteps(
+                authenticatedUser.userId(), workflowId, body
+            )
+            .stream()
+            .map(step -> new ViewableWorkflowStep(step.getStepOrder(), step.getStepType()))
+            .toList();
 
         return ApiResponse.success(
             HttpStatus.OK,
@@ -131,9 +135,9 @@ public class WorkflowController {
     @DeleteMapping("/{workflowId}")
     public ResponseEntity<SuccessResponse<Void>> deleteWorkflow(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
-        @PathVariable String workflowId
+        @PathVariable UUID workflowId
     ) {
-        workflowService.deleteWorkflow(UUID.fromString(workflowId), authenticatedUser.userId());
+        workflowService.deleteWorkflow(workflowId, authenticatedUser.userId());
 
         return ApiResponse.success(
             HttpStatus.NO_CONTENT,

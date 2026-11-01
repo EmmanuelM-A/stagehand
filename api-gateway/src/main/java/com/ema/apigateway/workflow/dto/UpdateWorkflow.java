@@ -1,8 +1,10 @@
 package com.ema.apigateway.workflow.dto;
 
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 import java.util.Optional;
-import java.util.UUID;
 
 public record UpdateWorkflow(
-    Optional<String> newName
+    Optional<@Pattern(regexp = ".*\\S.*", message = "must not be blank") @Size(max = 255) String> newName
 ) {}
