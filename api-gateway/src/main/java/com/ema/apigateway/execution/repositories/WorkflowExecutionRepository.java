@@ -1,4 +1,4 @@
-package com.ema.apigateway.execution.repositories.interfaces;
+package com.ema.apigateway.execution.repositories;
 
 import com.ema.apigateway.execution.entities.WorkflowExecution;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -1,7 +1,6 @@
 package com.ema.apigateway.execution.repositories;
 
 import com.ema.apigateway.execution.entities.WorkflowExecution;
-import com.ema.apigateway.execution.repositories.interfaces.WorkflowExecutionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
