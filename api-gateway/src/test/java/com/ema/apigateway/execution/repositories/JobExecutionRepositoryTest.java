@@ -1,6 +1,7 @@
 package com.ema.apigateway.execution.repositories;
 
 import com.ema.apigateway.execution.entities.JobExecution;
+import com.ema.shared.execution.JobExecutionStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,7 +31,7 @@ class JobExecutionRepositoryTest {
     @Autowired
     private JobExecutionRepository jobExecutionRepository;
 
-    private JobExecution newJob(UUID executionId, UUID stepId, String status, int attempts, Instant updatedAt) {
+    private JobExecution newJob(UUID executionId, UUID stepId, JobExecutionStatus status, int attempts, Instant updatedAt) {
         try {
             Constructor<JobExecution> c = JobExecution.class.getDeclaredConstructor();
             c.setAccessible(true);
@@ -54,17 +55,17 @@ class JobExecutionRepositoryTest {
 
     @Test
     void create_job_should_persist_and_assign_id() {
-        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), "PENDING", 0, Instant.now());
+        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), JobExecutionStatus.PENDING, 0, Instant.now());
         JobExecution saved = jobExecutionRepository.save(j);
         assertThat(saved.getId()).isNotNull();
         Optional<JobExecution> found = jobExecutionRepository.findById(saved.getId());
         assertThat(found).isPresent();
-        assertThat(found.get().getStatus()).isEqualTo("PENDING");
+        assertThat(found.get().getStatus()).isEqualTo(JobExecutionStatus.PENDING);
     }
 
     @Test
     void get_job_by_id_should_return_job() {
-        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), "RUN", 1, Instant.now());
+        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), JobExecutionStatus.RUNNING, 1, Instant.now());
         JobExecution saved = jobExecutionRepository.save(j);
         Optional<JobExecution> found = jobExecutionRepository.findById(saved.getId());
         assertThat(found).isPresent();
@@ -73,21 +74,21 @@ class JobExecutionRepositoryTest {
 
     @Test
     void update_job_should_change_status_and_attempts() {
-        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), "RUN", 0, Instant.now());
+        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), JobExecutionStatus.RUNNING, 0, Instant.now());
         JobExecution saved = jobExecutionRepository.save(j);
 
-        saved.setStatus("FAILED");
+        saved.setStatus(JobExecutionStatus.FAILED);
         saved.setAttemptCount(2);
         jobExecutionRepository.saveAndFlush(saved);
 
         JobExecution updated = jobExecutionRepository.findById(saved.getId()).orElseThrow();
-        assertThat(updated.getStatus()).isEqualTo("FAILED");
+        assertThat(updated.getStatus()).isEqualTo(JobExecutionStatus.FAILED);
         assertThat(updated.getAttemptCount()).isEqualTo(2);
     }
 
     @Test
     void delete_job_should_remove() {
-        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), "RUN", 0, Instant.now());
+        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), JobExecutionStatus.RUNNING, 0, Instant.now());
         JobExecution saved = jobExecutionRepository.save(j);
         UUID id = saved.getId();
 
@@ -97,7 +98,7 @@ class JobExecutionRepositoryTest {
 
     @Test
     void create_job_with_null_execution_id_should_throw_data_integrity_violation() {
-        JobExecution j = newJob(null, UUID.randomUUID(), "RUN", 0, Instant.now());
+        JobExecution j = newJob(null, UUID.randomUUID(), JobExecutionStatus.RUNNING, 0, Instant.now());
         assertThrows(DataIntegrityViolationException.class, () -> jobExecutionRepository.saveAndFlush(j));
     }
 
@@ -108,7 +109,7 @@ class JobExecutionRepositoryTest {
 
     @Test
     void create_job_with_null_updated_at_should_throw_data_integrity_violation() {
-        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), "RUN", 0, null);
+        JobExecution j = newJob(UUID.randomUUID(), UUID.randomUUID(), JobExecutionStatus.RUNNING, 0, null);
         assertThrows(DataIntegrityViolationException.class, () -> jobExecutionRepository.saveAndFlush(j));
     }
 }
