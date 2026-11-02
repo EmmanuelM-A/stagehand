@@ -1,6 +1,6 @@
 package com.ema.apigateway.execution.repositories.interfaces;
 
-import com.ema.apigateway.execution.domain.JobExecutionStatus;
+import com.ema.shared.execution.JobExecutionStatus;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;

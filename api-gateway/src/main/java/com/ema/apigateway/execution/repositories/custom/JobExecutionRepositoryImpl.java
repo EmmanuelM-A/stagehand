@@ -1,7 +1,7 @@
 package com.ema.apigateway.execution.repositories.custom;
 
 import com.ema.apigateway.exceptions.DatabaseException;
-import com.ema.apigateway.execution.domain.JobExecutionStatus;
+import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.apigateway.execution.repositories.interfaces.JobExecutionRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;

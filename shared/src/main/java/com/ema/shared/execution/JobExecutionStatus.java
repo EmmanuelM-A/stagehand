@@ -1,4 +1,4 @@
-package com.ema.apigateway.execution.domain;
+package com.ema.shared.execution;
 
 public enum JobExecutionStatus {
     PENDING,

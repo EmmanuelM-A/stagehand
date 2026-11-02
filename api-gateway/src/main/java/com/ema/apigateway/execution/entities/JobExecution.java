@@ -1,6 +1,6 @@
 package com.ema.apigateway.execution.entities;
 
-import com.ema.apigateway.execution.domain.JobExecutionStatus;
+import com.ema.shared.execution.JobExecutionStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
