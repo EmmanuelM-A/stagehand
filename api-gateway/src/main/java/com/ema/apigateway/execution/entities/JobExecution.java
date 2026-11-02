@@ -1,5 +1,6 @@
 package com.ema.apigateway.execution.entities;
 
+import com.ema.apigateway.execution.domain.JobExecutionStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,9 +22,10 @@ public class JobExecution {
     @Column(name = "step_id", nullable = false)
     private UUID stepId;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Setter
-    private String status;
+    private JobExecutionStatus status;
 
     @Column(name = "attempt_count", nullable = false)
     @Setter

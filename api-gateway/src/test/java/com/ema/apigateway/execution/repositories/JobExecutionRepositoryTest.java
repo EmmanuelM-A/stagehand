@@ -1,7 +1,6 @@
 package com.ema.apigateway.execution.repositories;
 
 import com.ema.apigateway.execution.entities.JobExecution;
-import com.ema.apigateway.execution.repositories.interfaces.JobExecutionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
