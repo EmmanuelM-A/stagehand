@@ -2,16 +2,13 @@ package com.ema.workerservice.config;
 
 import com.ema.shared.messaging.JobQueues;
 import org.springframework.amqp.core.*;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.messaging.converter.JacksonJsonMessageConverter;
-import org.springframework.messaging.converter.MessageConverter;
 
 @Configuration
 public class RabbitConfig {
-
-    private RabbitConfig() {}
-
     /**
      * Creates the main job exchange.
      */
@@ -60,6 +57,16 @@ public class RabbitConfig {
     public Queue deadLetterQueue() {
         return QueueBuilder.durable(JobQueues.DEAD_LETTER_QUEUE)
             .build();
+    }
+
+    /**
+     * Creates the binding between the dead letter queue and the dead letter exchange.
+     */
+    @Bean
+    public Binding deadLetterBinding(Queue deadLetterQueue, DirectExchange deadLetterExchange) {
+        return BindingBuilder.bind(deadLetterQueue)
+            .to(deadLetterExchange)
+            .with(JobQueues.DEAD_LETTER_ROUTING_KEY);
     }
 
     @Bean
