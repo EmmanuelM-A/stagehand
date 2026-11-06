@@ -2,6 +2,7 @@ package com.ema.workerservice.consumer;
 
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
+import com.ema.workerservice.exceptions.LockNotAcquiredException;
 import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.execution.services.JobExecutionService;
 import com.ema.workerservice.lock.DistributedLockService;
@@ -30,9 +31,14 @@ public class JobConsumer {
         String lockKey = "job-lock:" + message.jobExecutionId();
         Optional<String> token = lockService.tryAcquire(lockKey, LOCK_TTL);
 
+        // A held lock on redelivery usually belongs to a crashed worker, so retry until its TTL expires
+        // instead of acking the message and losing the job.
         if (token.isEmpty()) {
-            log.info("Job '{}' is locked by another worker, skipping", message.jobExecutionId());
-            return;
+            log.info("Job '{}' is locked by another worker, retrying later", message.jobExecutionId());
+            throw new LockNotAcquiredException(
+                "The job execution is locked by another worker",
+                "JOB_EXECUTION_LOCKED"
+            );
         }
 
         try {
