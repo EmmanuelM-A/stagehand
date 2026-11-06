@@ -25,6 +25,11 @@ public class JobConsumer {
         } catch (NotFoundException e) {
             // Retrying can't make a missing row appear, so send it straight to the DLQ instead of requeueing.
             throw new AmqpRejectAndDontRequeueException(e.getMessage(), e);
+        } catch (Exception e) {
+            // Any other exception is likely a transient issue, so let the message be retried.
+            int attempt = jobExecutionService.incrementAttemptCount(message.jobExecutionId(), e.getMessage());
+            log.warn("Error processing job '{}', attempt {}: {}", message.jobExecutionId(), attempt, e.getMessage());
+            throw e;
         }
 
         log.info("Completed job '{}'", message.jobExecutionId());

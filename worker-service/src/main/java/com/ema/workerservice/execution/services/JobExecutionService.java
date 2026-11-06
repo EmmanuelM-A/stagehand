@@ -4,30 +4,24 @@ import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
 import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
+import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.execution.repositories.JobExecutionRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class JobExecutionService {
     private final JobExecutionRepository jobExecutionRepository;
     private final TransactionTemplate transactionTemplate;
 
-    public JobExecutionService(JobExecutionRepository jobExecutionRepository, TransactionTemplate transactionTemplate) {
-        this.jobExecutionRepository = jobExecutionRepository;
-        this.transactionTemplate = transactionTemplate;
-    }
-
     public void process(JobMessage message) {
         UUID jobExecutionId = message.jobExecutionId();
 
-        jobExecutionRepository.findJobExecutionById(jobExecutionId)
-            .orElseThrow(() -> new NotFoundException(
-                "The provided job execution does not exist",
-                "JOB_EXECUTION_NOT_FOUND"
-            ));
+        findJobExecutionOrThrow(jobExecutionId);
 
         updateStatus(jobExecutionId, JobExecutionStatus.RUNNING);
 
@@ -36,11 +30,33 @@ public class JobExecutionService {
         updateStatus(jobExecutionId, JobExecutionStatus.COMPLETED);
     }
 
+    public int incrementAttemptCount(UUID jobExecutionId, String errorMessage) {
+        return transactionTemplate.execute(txStatus -> {
+            JobExecution jobExecution = findJobExecutionOrThrow(jobExecutionId);
+
+            int newAttemptCount = jobExecution.getAttemptCount() + 1;
+
+            jobExecutionRepository.updateJobExecution(
+                jobExecutionId, new UpdateJobExecution(null, newAttemptCount, errorMessage)
+            );
+
+            return newAttemptCount;
+        });
+    }
+
     // Each status change commits on its own so RUNNING is visible while the work is in progress.
     private void updateStatus(UUID jobExecutionId, JobExecutionStatus status) {
         transactionTemplate.executeWithoutResult(txStatus ->
             jobExecutionRepository.updateJobExecution(jobExecutionId, new UpdateJobExecution(status, null, null))
         );
+    }
+
+    private JobExecution findJobExecutionOrThrow(UUID jobExecutionId) {
+        return jobExecutionRepository.findJobExecutionById(jobExecutionId)
+            .orElseThrow(() -> new NotFoundException(
+                "The provided job execution does not exist",
+                "JOB_EXECUTION_NOT_FOUND"
+            ));
     }
 
     private void doWork() {
