@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:integrationdb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+
+  flyway:
+    enabled: false
+
+  rabbitmq:
+    listener:
+      simple:
+        # Two consumers in one JVM stand in for two workers sharing the queue and the Redis lock.
+        concurrency: 2
+        retry:
+          # The waits (0.2s, 0.4s, 0.8s, 1.6s, 2s) add up to 5s, longer than the 3s stale lock in the tests.
+          initial-interval: 200ms
+          max-interval: 2000ms
+
+app:
+  worker:
+    lock-ttl: 10s
+    simulated-work-duration: 1s

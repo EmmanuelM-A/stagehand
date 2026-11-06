@@ -2,6 +2,7 @@ package com.ema.workerservice.consumer;
 
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
+import com.ema.workerservice.config.settings.WorkerSettings;
 import com.ema.workerservice.exceptions.LockNotAcquiredException;
 import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.execution.services.JobExecutionService;
@@ -12,24 +13,22 @@ import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.util.Optional;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class JobConsumer {
-    private static final Duration LOCK_TTL = Duration.ofSeconds(30);
-
     private final JobExecutionService jobExecutionService;
     private final DistributedLockService lockService;
+    private final WorkerSettings workerSettings;
 
     @RabbitListener(queues = JobQueues.JOB_QUEUE)
     public void handle(JobMessage message) {
         log.info("Received job '{}'", message.jobExecutionId());
 
         String lockKey = "job-lock:" + message.jobExecutionId();
-        Optional<String> token = lockService.tryAcquire(lockKey, LOCK_TTL);
+        Optional<String> token = lockService.tryAcquire(lockKey, workerSettings.lockTtl());
 
         // A held lock on redelivery usually belongs to a crashed worker, so retry until its TTL expires
         // instead of acking the message and losing the job.

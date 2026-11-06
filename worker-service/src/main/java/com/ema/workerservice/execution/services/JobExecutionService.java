@@ -2,6 +2,7 @@ package com.ema.workerservice.execution.services;
 
 import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
+import com.ema.workerservice.config.settings.WorkerSettings;
 import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
@@ -19,6 +20,7 @@ import java.util.UUID;
 public class JobExecutionService {
     private final JobExecutionRepository jobExecutionRepository;
     private final TransactionTemplate transactionTemplate;
+    private final WorkerSettings workerSettings;
 
     public void process(JobMessage message) {
         UUID jobExecutionId = message.jobExecutionId();
@@ -66,9 +68,10 @@ public class JobExecutionService {
             ));
     }
 
+    // Stands in for real step work until the step handlers exist.
     private void doWork() {
         try {
-            Thread.sleep(2000);
+            Thread.sleep(workerSettings.simulatedWorkDuration().toMillis());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Job execution was interrupted", e);

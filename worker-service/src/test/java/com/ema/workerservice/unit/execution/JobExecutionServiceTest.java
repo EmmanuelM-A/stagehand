@@ -2,6 +2,7 @@ package com.ema.workerservice.unit.execution;
 
 import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
+import com.ema.workerservice.config.settings.WorkerSettings;
 import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
@@ -16,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,7 +45,10 @@ class JobExecutionServiceTest {
     @BeforeEach
     void setUp() {
         // A real TransactionTemplate over a mocked manager so the transaction callbacks actually run.
-        jobExecutionService = new JobExecutionService(jobExecutionRepository, new TransactionTemplate(transactionManager));
+        WorkerSettings settings = new WorkerSettings(Duration.ofSeconds(30), Duration.ZERO);
+        jobExecutionService = new JobExecutionService(
+            jobExecutionRepository, new TransactionTemplate(transactionManager), settings
+        );
     }
 
     @Test

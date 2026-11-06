@@ -1,14 +1,15 @@
 package com.ema.workerservice.unit.consumer;
 
 import com.ema.shared.messaging.JobMessage;
+import com.ema.workerservice.config.settings.WorkerSettings;
 import com.ema.workerservice.consumer.JobConsumer;
 import com.ema.workerservice.exceptions.LockNotAcquiredException;
 import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.execution.services.JobExecutionService;
 import com.ema.workerservice.lock.DistributedLockService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -39,8 +40,13 @@ class JobConsumerTest {
     @Mock
     private DistributedLockService lockService;
 
-    @InjectMocks
     private JobConsumer jobConsumer;
+
+    @BeforeEach
+    void setUp() {
+        WorkerSettings settings = new WorkerSettings(Duration.ofSeconds(30), Duration.ZERO);
+        jobConsumer = new JobConsumer(jobExecutionService, lockService, settings);
+    }
 
     @Test
     void should_process_the_job_and_release_the_lock_when_the_lock_is_acquired() {
