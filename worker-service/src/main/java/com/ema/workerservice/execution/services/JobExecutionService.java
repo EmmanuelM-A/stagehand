@@ -7,6 +7,7 @@ import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.execution.repositories.JobExecutionRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class JobExecutionService {
     private final JobExecutionRepository jobExecutionRepository;
     private final TransactionTemplate transactionTemplate;
@@ -21,7 +23,12 @@ public class JobExecutionService {
     public void process(JobMessage message) {
         UUID jobExecutionId = message.jobExecutionId();
 
-        findJobExecutionOrThrow(jobExecutionId);
+        JobExecution jobExecution = findJobExecutionOrThrow(jobExecutionId);
+
+        if (jobExecution.getStatus() == JobExecutionStatus.COMPLETED) {
+            log.info("Job '{}' already completed, skipping", jobExecutionId);
+            return;
+        }
 
         updateStatus(jobExecutionId, JobExecutionStatus.RUNNING);
 
