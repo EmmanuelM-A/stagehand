@@ -36,13 +36,14 @@ public class Workflow {
     private int version;
 
     @OneToMany(mappedBy = "workflow", cascade = CascadeType.REMOVE, orphanRemoval = true)
-    private List<WorkflowStep> steps = new ArrayList<>();
+    private List<WorkflowStep> steps;
 
     public Workflow(UUID userId, String name) {
         this.userId = userId;
         this.name = name;
         this.createdAt = Instant.now();
         this.version = 0;
+        this.steps = new ArrayList<>();
     }
 
     @Override

@@ -38,12 +38,13 @@ public class JobExecution {
     @Setter
     private String lastError;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at")
+    @Column(name = "started_at")
     @Setter
-    private Instant updatedAt;
+    private Instant startedAt;
+
+    @Column(name = "finished_at")
+    @Setter
+    private Instant finishedAt;
 
     public JobExecution(
         UUID executionId,
@@ -53,14 +54,14 @@ public class JobExecution {
         this.stepId = stepId;
         this.status = JobExecutionStatus.PENDING;
         this.attemptCount = 0;
-        this.createdAt = Instant.now();
-        this.updatedAt = null;
+        this.startedAt = null;
+        this.finishedAt = null;
     }
 
     @Override
     public String toString() {
         return "JobExecution[executionId: " + executionId + ", stepId: " + stepId + ", status: " + status +
-            ", attemptCount: " + attemptCount + ", lastError: " + lastError + ", createdAt: " + createdAt +
-            ", updatedAt: " + updatedAt + "]";
+            ", attemptCount: " + attemptCount + ", lastError: " + lastError + ", startedAt: " + startedAt +
+            ", finishedAt: " + finishedAt + "]";
     }
 }

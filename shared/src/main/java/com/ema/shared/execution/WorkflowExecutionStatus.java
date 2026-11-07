@@ -5,5 +5,5 @@ public enum WorkflowExecutionStatus {
     RUNNING,
     COMPLETED,
     FAILED,
-    CANCELED
+    CANCELLED
 }

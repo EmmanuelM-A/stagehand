@@ -40,7 +40,7 @@ class JobExecutionRepositoryTest {
             setField(j, "stepId", stepId);
             j.setStatus(status);
             j.setAttemptCount(attempts);
-            j.setUpdatedAt(updatedAt);
+            j.setFinishedAt(updatedAt);
             return j;
         } catch (Exception ex) {
             throw new RuntimeException(ex);
