@@ -18,7 +18,7 @@ class WorkflowStepRepositoryTest extends AbstractRepositoryTest {
 
     @Test
     void find_workflow_step_by_id_should_return_the_step() {
-        UUID workflowId = UUID.randomUUID();
+        UUID workflowId = fixtures.givenWorkflow();
         UUID stepId = fixtures.givenStep(workflowId, 2, StepType.TRANSFORM);
 
         WorkflowStep step = workflowStepRepository.findWorkflowStepById(stepId).orElseThrow();
@@ -35,11 +35,11 @@ class WorkflowStepRepositoryTest extends AbstractRepositoryTest {
 
     @Test
     void list_workflow_steps_for_workflow_should_return_only_that_workflows_steps_in_step_order() {
-        UUID workflowId = UUID.randomUUID();
+        UUID workflowId = fixtures.givenWorkflow();
         UUID third = fixtures.givenStep(workflowId, 3, StepType.NOTIFY);
         UUID first = fixtures.givenStep(workflowId, 1, StepType.VALIDATE);
         UUID second = fixtures.givenStep(workflowId, 2, StepType.TRANSFORM);
-        fixtures.givenStep(UUID.randomUUID(), 1, StepType.VALIDATE);
+        fixtures.givenStep(fixtures.givenWorkflow(), 1, StepType.VALIDATE);
 
         assertThat(workflowStepRepository.listWorkflowStepsForWorkflow(workflowId))
             .extracting(WorkflowStep::getId)

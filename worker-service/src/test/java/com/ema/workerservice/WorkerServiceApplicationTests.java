@@ -1,5 +1,6 @@
 package com.ema.workerservice;
 
+import com.ema.workerservice.support.AbstractPostgresTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,7 +10,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest
 @ActiveProfiles("test")
-class WorkerServiceApplicationTests {
+class WorkerServiceApplicationTests extends AbstractPostgresTest {
   // Redis and RabbitMQ auto-configuration are excluded in the test profile, so their templates are mocked.
   @MockitoBean
   private StringRedisTemplate redisTemplate;

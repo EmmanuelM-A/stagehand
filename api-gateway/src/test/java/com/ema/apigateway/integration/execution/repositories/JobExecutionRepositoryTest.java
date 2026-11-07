@@ -1,5 +1,7 @@
 package com.ema.apigateway.integration.execution.repositories;
 
+import com.ema.apigateway.auth.domain.UserRole;
+import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.execution.entities.JobExecution;
 import com.ema.apigateway.execution.entities.WorkflowExecution;
 import com.ema.apigateway.execution.repositories.JobExecutionRepository;
@@ -10,14 +12,12 @@ import com.ema.shared.execution.StepType;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.validation.ConstraintViolationException;
+import com.ema.apigateway.support.AbstractPostgresTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,11 +27,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
-@Transactional
-@ActiveProfiles("test")
 @Tag("integration:db-repo")
-class JobExecutionRepositoryTest {
+class JobExecutionRepositoryTest extends AbstractPostgresTest {
 
     @Autowired
     private JobExecutionRepository jobExecutionRepository;
@@ -145,8 +142,18 @@ class JobExecutionRepositoryTest {
         assertThat(statusOf(otherPending)).isEqualTo(JobExecutionStatus.PENDING);
     }
 
+    /** Persists a workflow and the user who owns it, which runs and steps need for their foreign keys. */
+    private Workflow persistWorkflow() {
+        User user = new User("user-" + UUID.randomUUID() + "@example.com", "hashed-password", UserRole.USER);
+        entityManager.persist(user);
+        Workflow workflow = new Workflow(user.getId(), "Workflow");
+        entityManager.persist(workflow);
+        entityManager.flush();
+        return workflow;
+    }
+
     private WorkflowExecution persistRun() {
-        WorkflowExecution run = new WorkflowExecution(UUID.randomUUID());
+        WorkflowExecution run = new WorkflowExecution(persistWorkflow().getId());
         entityManager.persist(run);
         entityManager.flush();
         return run;
@@ -156,9 +163,7 @@ class JobExecutionRepositoryTest {
      * Persists a workflow with steps numbered 1..count, returned in step order.
      */
     private List<WorkflowStep> persistSteps(int count) {
-        Workflow workflow = new Workflow(UUID.randomUUID(), "Workflow");
-        entityManager.persist(workflow);
-        UUID workflowId = workflow.getId();
+        UUID workflowId = persistWorkflow().getId();
         List<WorkflowStep> steps = new ArrayList<>();
         for (int i = 1; i <= count; i++) {
             WorkflowStep step = new WorkflowStep(workflowId, i, StepType.VALIDATE, "{}");

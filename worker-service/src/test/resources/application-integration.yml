@@ -1,15 +1,16 @@
 spring:
+  # The URL and credentials come from the Postgres container; Flyway applies the gateway's migrations
+  # and Hibernate validates the worker's entities against the result.
   datasource:
-    url: jdbc:h2:mem:integrationdb;DB_CLOSE_DELAY=-1
-    driver-class-name: org.h2.Driver
+    driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
     open-in-view: false
 
   flyway:
-    enabled: false
+    enabled: true
 
   rabbitmq:
     listener:

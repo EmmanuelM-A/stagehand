@@ -14,13 +14,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Base for repository tests against H2. Each test runs in a transaction that is rolled back, and the
+ * Base for repository tests against Postgres. Each test runs in a transaction that is rolled back, and the
  * RabbitMQ and Redis templates are mocked because the test profile excludes their auto-configuration.
  */
 @SpringBootTest
 @Transactional
 @ActiveProfiles("test")
-public abstract class AbstractRepositoryTest {
+public abstract class AbstractRepositoryTest extends AbstractPostgresTest {
     @MockitoBean
     private StringRedisTemplate redisTemplate;
 

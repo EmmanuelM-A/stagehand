@@ -18,7 +18,7 @@ import org.testcontainers.utility.DockerImageName;
  */
 @SpringBootTest
 @ActiveProfiles("integration")
-public abstract class AbstractIntegrationTest {
+public abstract class AbstractIntegrationTest extends AbstractPostgresTest {
     @ServiceConnection
     static final RabbitMQContainer RABBIT = new RabbitMQContainer(DockerImageName.parse("rabbitmq:3-management"));
 

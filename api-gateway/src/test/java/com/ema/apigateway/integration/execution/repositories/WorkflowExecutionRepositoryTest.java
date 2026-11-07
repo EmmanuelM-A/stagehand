@@ -1,20 +1,21 @@
 package com.ema.apigateway.integration.execution.repositories;
 
+import com.ema.apigateway.auth.domain.UserRole;
+import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.apigateway.exceptions.NotFoundException;
 import com.ema.apigateway.execution.entities.WorkflowExecution;
 import com.ema.apigateway.execution.repositories.WorkflowExecutionRepository;
+import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.shared.execution.WorkflowExecutionStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import com.ema.apigateway.support.AbstractPostgresTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.reflect.Field;
 import java.time.Instant;
@@ -24,11 +25,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
-@Transactional
-@ActiveProfiles("test")
 @Tag("integration:db-repo")
-class WorkflowExecutionRepositoryTest {
+class WorkflowExecutionRepositoryTest extends AbstractPostgresTest {
 
     @Autowired
     private WorkflowExecutionRepository workflowExecutionRepository;
@@ -38,7 +36,7 @@ class WorkflowExecutionRepositoryTest {
 
     @Test
     void create_should_persist_a_pending_execution_with_an_id_and_start_time() {
-        WorkflowExecution created = workflowExecutionRepository.create(new WorkflowExecution(UUID.randomUUID()));
+        WorkflowExecution created = workflowExecutionRepository.create(new WorkflowExecution(persistWorkflow().getId()));
 
         entityManager.clear();
         WorkflowExecution found = workflowExecutionRepository.findWorkflowExecutionById(created.getId()).orElseThrow();
@@ -59,7 +57,7 @@ class WorkflowExecutionRepositoryTest {
 
     @Test
     void update_status_should_set_finished_at_for_a_finished_status() {
-        WorkflowExecution execution = persistExecution(UUID.randomUUID(), WorkflowExecutionStatus.RUNNING, Instant.now());
+        WorkflowExecution execution = persistExecution(persistWorkflow().getId(), WorkflowExecutionStatus.RUNNING, Instant.now());
 
         workflowExecutionRepository.updateStatus(execution.getId(), WorkflowExecutionStatus.COMPLETED);
 
@@ -71,7 +69,7 @@ class WorkflowExecutionRepositoryTest {
 
     @Test
     void update_status_should_clear_finished_at_when_the_execution_runs_again() {
-        WorkflowExecution execution = persistExecution(UUID.randomUUID(), WorkflowExecutionStatus.RUNNING, Instant.now());
+        WorkflowExecution execution = persistExecution(persistWorkflow().getId(), WorkflowExecutionStatus.RUNNING, Instant.now());
         workflowExecutionRepository.updateStatus(execution.getId(), WorkflowExecutionStatus.FAILED);
 
         workflowExecutionRepository.updateStatus(execution.getId(), WorkflowExecutionStatus.RUNNING);
@@ -91,12 +89,12 @@ class WorkflowExecutionRepositoryTest {
 
     @Test
     void list_workflow_executions_for_workflow_should_return_only_that_workflows_runs_newest_first() {
-        UUID workflowId = UUID.randomUUID();
+        UUID workflowId = persistWorkflow().getId();
         Instant now = Instant.now();
         WorkflowExecution oldest = persistExecution(workflowId, WorkflowExecutionStatus.COMPLETED, now.minus(2, ChronoUnit.HOURS));
         WorkflowExecution newest = persistExecution(workflowId, WorkflowExecutionStatus.RUNNING, now);
         WorkflowExecution middle = persistExecution(workflowId, WorkflowExecutionStatus.FAILED, now.minus(1, ChronoUnit.HOURS));
-        persistExecution(UUID.randomUUID(), WorkflowExecutionStatus.RUNNING, now);
+        persistExecution(persistWorkflow().getId(), WorkflowExecutionStatus.RUNNING, now);
 
         Page<WorkflowExecution> page = workflowExecutionRepository.listWorkflowExecutionsForWorkflow(
             workflowId, PageRequest.of(0, 10)
@@ -109,7 +107,7 @@ class WorkflowExecutionRepositoryTest {
 
     @Test
     void list_workflow_executions_for_workflow_should_page_results() {
-        UUID workflowId = UUID.randomUUID();
+        UUID workflowId = persistWorkflow().getId();
         Instant now = Instant.now();
         for (int i = 0; i < 3; i++) {
             persistExecution(workflowId, WorkflowExecutionStatus.COMPLETED, now.minus(i, ChronoUnit.MINUTES));
@@ -121,6 +119,16 @@ class WorkflowExecutionRepositoryTest {
 
         assertThat(page.getContent()).hasSize(1);
         assertThat(page.getTotalElements()).isEqualTo(3);
+    }
+
+    /** Persists a workflow and the user who owns it, which runs and steps need for their foreign keys. */
+    private Workflow persistWorkflow() {
+        User user = new User("user-" + UUID.randomUUID() + "@example.com", "hashed-password", UserRole.USER);
+        entityManager.persist(user);
+        Workflow workflow = new Workflow(user.getId(), "Workflow");
+        entityManager.persist(workflow);
+        entityManager.flush();
+        return workflow;
     }
 
     /**

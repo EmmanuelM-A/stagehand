@@ -1,6 +1,7 @@
 package com.ema.workerservice.integration.consumer;
 
 import com.ema.shared.execution.JobExecutionStatus;
+import com.ema.shared.execution.StepType;
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
@@ -17,10 +18,15 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
@@ -28,6 +34,10 @@ import static org.mockito.Mockito.verify;
 
 class JobConsumerIntegrationTest extends AbstractIntegrationTest {
     private static final Duration STALE_LOCK_TTL = Duration.ofSeconds(3);
+    /** One first attempt plus spring.rabbitmq.listener.simple.retry.max-retries (5). */
+    private static final int MAX_ATTEMPTS = 6;
+    /** spring.rabbitmq.listener.simple.retry.initial-interval in the integration profile. */
+    private static final long INITIAL_INTERVAL_MILLIS = 200;
 
     @Autowired
     private RabbitTemplate rabbitTemplate;
@@ -109,6 +119,44 @@ class JobConsumerIntegrationTest extends AbstractIntegrationTest {
         verify(jobExecutionService, never()).process(any());
         assertThat(findJobExecution(message).getStatus()).isEqualTo(JobExecutionStatus.RUNNING);
         assertThat(findJobExecution(message).getAttemptCount()).isZero();
+    }
+
+    @Test
+    void should_record_each_failed_attempt_with_growing_waits_until_retries_run_out() {
+        JobMessage message = ExecutionFixtures.messageFor(fixtures.givenRun(StepType.TRANSFORM).get(0));
+        doThrow(new IllegalStateException("boom")).when(transformStepHandler).execute(any());
+        List<Long> attemptTimes = recordAttemptTimes(message);
+
+        publish(message);
+
+        awaitStatus(message, JobExecutionStatus.FAILED);
+        JobExecution failed = findJobExecution(message);
+        assertThat(failed.getAttemptCount()).isEqualTo(MAX_ATTEMPTS);
+        assertThat(failed.getLastError()).isEqualTo("boom");
+        assertThat(attemptTimes).hasSize(MAX_ATTEMPTS);
+        List<Long> waits = waitsBetween(attemptTimes);
+        assertThat(waits.get(0)).isGreaterThanOrEqualTo(INITIAL_INTERVAL_MILLIS);
+        assertThat(waits.get(waits.size() - 1)).isGreaterThan(waits.get(0));
+    }
+
+    /**
+     * Records when each failed attempt is counted, letting the real increment still run.
+     *
+     * @return The attempt times in milliseconds, filled in as the listener retries.
+     */
+    private List<Long> recordAttemptTimes(JobMessage message) {
+        List<Long> times = new CopyOnWriteArrayList<>();
+        doAnswer(invocation -> {
+            times.add(System.currentTimeMillis());
+            return invocation.callRealMethod();
+        }).when(jobExecutionService).incrementAttemptCount(eq(message.jobExecutionId()), any());
+        return times;
+    }
+
+    private List<Long> waitsBetween(List<Long> times) {
+        return java.util.stream.IntStream.range(1, times.size())
+            .mapToObj(i -> times.get(i) - times.get(i - 1))
+            .toList();
     }
 
     private JobMessage givenJobExecution(JobExecutionStatus status) {

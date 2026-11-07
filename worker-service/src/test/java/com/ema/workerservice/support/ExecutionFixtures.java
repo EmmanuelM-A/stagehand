@@ -31,6 +31,22 @@ public class ExecutionFixtures {
         jdbcTemplate.update("DELETE FROM job_executions");
         jdbcTemplate.update("DELETE FROM workflow_executions");
         jdbcTemplate.update("DELETE FROM workflow_steps");
+        jdbcTemplate.update("DELETE FROM workflows");
+        jdbcTemplate.update("DELETE FROM users");
+    }
+
+    /** Creates a workflow and the user who owns it, which steps and runs need for their foreign keys. */
+    public UUID givenWorkflow() {
+        UUID userId = UUID.randomUUID();
+        UUID workflowId = UUID.randomUUID();
+
+        jdbcTemplate.update(
+            "INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)",
+            userId, "user-" + userId + "@example.com", "hashed-password"
+        );
+        jdbcTemplate.update("INSERT INTO workflows (id, user_id, name) VALUES (?, ?, ?)", workflowId, userId, "Workflow");
+
+        return workflowId;
     }
 
     /**
@@ -39,7 +55,7 @@ public class ExecutionFixtures {
      * @return The jobs in step order.
      */
     public List<JobExecution> givenRun(StepType... stepTypes) {
-        UUID workflowId = UUID.randomUUID();
+        UUID workflowId = givenWorkflow();
         UUID workflowExecutionId = UUID.randomUUID();
 
         jdbcTemplate.update(
