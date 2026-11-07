@@ -1,13 +1,17 @@
 name: CI
 
+# Unit tests run on every push and pull request to any branch. Integration and e2e tests need Docker for their
+# Postgres, RabbitMQ and Redis Testcontainers, so they only run for main: on pushes to it and on pull requests
+# into it.
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ '**' ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ '**' ]
 
 jobs:
   build:
+    name: Build and static checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,9 +21,96 @@ jobs:
         with:
           java-version: '22'
           distribution: 'temurin'
+          cache: maven
 
       - name: Make Maven wrapper executable
         run: chmod +x mvnw
 
       - name: Build with Maven
-        run: ./mvnw clean install -DskipTests
+        run: ./mvnw -B clean install -DskipTests
+
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 22
+        uses: actions/setup-java@v4
+        with:
+          java-version: '22'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      - name: Run unit tests
+        run: ./mvnw -B test -Punit-tests
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: '**/target/surefire-reports/'
+
+  integration-tests:
+    name: Integration tests
+    needs: unit-tests
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 22
+        uses: actions/setup-java@v4
+        with:
+          java-version: '22'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      - name: Run integration tests
+        run: ./mvnw -B test -Pintegration-tests
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-reports
+          path: '**/target/surefire-reports/'
+
+  e2e-tests:
+    name: End-to-end tests
+    needs: unit-tests
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 22
+        uses: actions/setup-java@v4
+        with:
+          java-version: '22'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Make Maven wrapper executable
+        run: chmod +x mvnw
+
+      - name: Run end-to-end tests
+        run: ./mvnw -B test -Pe2e-tests
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-reports
+          path: '**/target/surefire-reports/'

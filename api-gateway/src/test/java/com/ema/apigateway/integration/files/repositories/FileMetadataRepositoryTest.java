@@ -1,4 +1,4 @@
-package com.ema.apigateway.files.repositories;
+package com.ema.apigateway.integration.files.repositories;
 
 import com.ema.apigateway.support.AbstractPostgresTest;
 import com.ema.apigateway.support.TestUsers;

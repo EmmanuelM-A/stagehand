@@ -1,4 +1,4 @@
-package com.ema.workerservice;
+package com.ema.workerservice.integration;
 
 import com.ema.workerservice.support.AbstractPostgresTest;
 import org.junit.jupiter.api.Test;

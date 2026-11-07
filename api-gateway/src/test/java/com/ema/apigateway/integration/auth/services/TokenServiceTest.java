@@ -1,4 +1,4 @@
-package com.ema.apigateway.unit.auth;
+package com.ema.apigateway.integration.auth.services;
 
 import com.ema.apigateway.support.AbstractPostgresTest;
 import com.ema.apigateway.auth.services.TokenService;
