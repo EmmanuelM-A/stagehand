@@ -5,9 +5,8 @@ import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
-import com.ema.workerservice.execution.repositories.JobExecutionRepository;
-import com.ema.workerservice.execution.services.JobExecutionService;
 import com.ema.workerservice.support.AbstractIntegrationTest;
+import com.ema.workerservice.support.ExecutionFixtures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
@@ -15,10 +14,9 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Duration;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -40,18 +38,18 @@ class JobConsumerIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private StringRedisTemplate redisTemplate;
 
-    @MockitoSpyBean
-    private JobExecutionRepository jobExecutionRepository;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
-    @MockitoSpyBean
-    private JobExecutionService jobExecutionService;
+    private ExecutionFixtures fixtures;
 
     @BeforeEach
     void setUp() {
         amqpAdmin.purgeQueue(JobQueues.JOB_QUEUE, false);
         amqpAdmin.purgeQueue(JobQueues.DEAD_LETTER_QUEUE, false);
         redisTemplate.delete(redisTemplate.keys("job-lock:*"));
-        jobExecutionRepository.deleteAll();
+        fixtures = new ExecutionFixtures(jdbcTemplate, jobExecutionRepository);
+        fixtures.deleteAll();
     }
 
     @Test
@@ -114,10 +112,7 @@ class JobConsumerIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JobMessage givenJobExecution(JobExecutionStatus status) {
-        JobExecution jobExecution = new JobExecution(UUID.randomUUID(), UUID.randomUUID());
-        jobExecution.setStatus(status);
-        JobExecution saved = jobExecutionRepository.save(jobExecution);
-        return new JobMessage(saved.getId(), saved.getExecutionId(), saved.getStepId());
+        return ExecutionFixtures.messageFor(fixtures.givenJob(status));
     }
 
     private void publish(JobMessage message) {

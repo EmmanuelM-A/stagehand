@@ -1,13 +1,21 @@
 package com.ema.workerservice.support;
 
+import com.ema.workerservice.execution.repositories.JobExecutionRepository;
+import com.ema.workerservice.execution.services.JobExecutionService;
+import com.ema.workerservice.steps.handlers.TransformStepHandler;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.DockerImageName;
 
-// Containers are started once per test run and shared by every integration test class.
+/**
+ * Base for tests against real RabbitMQ and Redis containers, started once per run and shared by every
+ * subclass. The spies are declared here so all subclasses share one Spring context, since a second context
+ * would attach a second set of listeners to the same queue.
+ */
 @SpringBootTest
 @ActiveProfiles("integration")
 public abstract class AbstractIntegrationTest {
@@ -22,4 +30,13 @@ public abstract class AbstractIntegrationTest {
         RABBIT.start();
         REDIS.start();
     }
+
+    @MockitoSpyBean
+    protected JobExecutionRepository jobExecutionRepository;
+
+    @MockitoSpyBean
+    protected JobExecutionService jobExecutionService;
+
+    @MockitoSpyBean
+    protected TransformStepHandler transformStepHandler;
 }

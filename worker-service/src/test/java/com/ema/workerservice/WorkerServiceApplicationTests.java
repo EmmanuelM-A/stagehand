@@ -1,6 +1,7 @@
 package com.ema.workerservice;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -9,9 +10,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @SpringBootTest
 @ActiveProfiles("test")
 class WorkerServiceApplicationTests {
-  // Redis auto-configuration is excluded in the test profile, so the lock service needs a mock template.
+  // Redis and RabbitMQ auto-configuration are excluded in the test profile, so their templates are mocked.
   @MockitoBean
   private StringRedisTemplate redisTemplate;
+
+  @MockitoBean
+  private RabbitTemplate rabbitTemplate;
 
   @Test
   void contextLoads() {}
