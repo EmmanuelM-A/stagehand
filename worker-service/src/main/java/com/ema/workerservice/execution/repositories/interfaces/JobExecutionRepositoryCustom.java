@@ -1,7 +1,5 @@
 package com.ema.workerservice.execution.repositories.interfaces;
 
-import com.ema.workerservice.exceptions.DatabaseException;
-import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
 
@@ -26,4 +24,9 @@ public interface JobExecutionRepositoryCustom {
      * @return The updated job execution.
      */
     JobExecution updateJobExecution(UUID jobExecutionId, UpdateJobExecution data);
+
+    /**
+     * Finds the job execution of a workflow execution whose step comes next after the given step order.
+     */
+    Optional<JobExecution> findNextJobExecution(UUID workflowExecutionId, int afterStepOrder);
 }

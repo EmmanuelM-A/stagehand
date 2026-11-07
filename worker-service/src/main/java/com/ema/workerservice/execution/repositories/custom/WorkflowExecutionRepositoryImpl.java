@@ -1,5 +1,6 @@
 package com.ema.workerservice.execution.repositories.custom;
 
+import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.workerservice.exceptions.DatabaseException;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
 import com.ema.workerservice.execution.repositories.interfaces.WorkflowExecutionRepositoryCustom;
@@ -7,11 +8,18 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
 public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionRepositoryCustom {
+    private static final Set<WorkflowExecutionStatus> FINISHED_STATUSES = Set.of(
+        WorkflowExecutionStatus.COMPLETED,
+        WorkflowExecutionStatus.FAILED,
+        WorkflowExecutionStatus.CANCELLED
+    );
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -24,6 +32,34 @@ public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionReposit
             throw new DatabaseException(
                 "An error occurred whilst retrieving the workflow execution",
                 "WORKFLOW_EXECUTION_RETRIEVE_ERROR",
+                e
+            );
+        }
+    }
+
+    @Override
+    public boolean transitionStatus(
+        UUID workflowExecutionId,
+        WorkflowExecutionStatus from,
+        WorkflowExecutionStatus to
+    ) {
+        try {
+            int updated = entityManager.createQuery(
+                    "UPDATE WorkflowExecution execution " +
+                        "SET execution.status = :to, execution.finishedAt = :finishedAt " +
+                        "WHERE execution.id = :workflowExecutionId AND execution.status = :from"
+                )
+                .setParameter("to", to)
+                .setParameter("finishedAt", FINISHED_STATUSES.contains(to) ? Instant.now() : null)
+                .setParameter("workflowExecutionId", workflowExecutionId)
+                .setParameter("from", from)
+                .executeUpdate();
+
+            return updated > 0;
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst updating the workflow execution status",
+                "WORKFLOW_EXECUTION_UPDATE_ERROR",
                 e
             );
         }

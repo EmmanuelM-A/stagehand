@@ -1,26 +1,49 @@
 package com.ema.workerservice.execution.services;
 
 import com.ema.shared.execution.JobExecutionStatus;
+import com.ema.shared.execution.StepType;
+import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
-import com.ema.workerservice.config.settings.WorkerSettings;
 import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
+import com.ema.workerservice.execution.entities.WorkflowExecution;
+import com.ema.workerservice.execution.messaging.JobPublisher;
 import com.ema.workerservice.execution.repositories.JobExecutionRepository;
+import com.ema.workerservice.execution.repositories.WorkflowExecutionRepository;
+import com.ema.workerservice.steps.domain.StepContext;
+import com.ema.workerservice.steps.entities.WorkflowStep;
+import com.ema.workerservice.steps.handlers.StepHandler;
+import com.ema.workerservice.steps.handlers.StepHandlerRegistry;
+import com.ema.workerservice.steps.repositories.WorkflowStepRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class JobExecutionService {
+    private static final Set<JobExecutionStatus> FINISHED_STATUSES = Set.of(
+        JobExecutionStatus.COMPLETED,
+        JobExecutionStatus.FAILED,
+        JobExecutionStatus.CANCELLED
+    );
+
     private final JobExecutionRepository jobExecutionRepository;
+    private final WorkflowExecutionRepository workflowExecutionRepository;
+    private final WorkflowStepRepository workflowStepRepository;
+    private final StepHandlerRegistry stepHandlerRegistry;
+    private final JobPublisher jobPublisher;
     private final TransactionTemplate transactionTemplate;
-    private final WorkerSettings workerSettings;
+    private final ObjectMapper objectMapper;
 
     public void process(JobMessage message) {
         UUID jobExecutionId = message.jobExecutionId();
@@ -32,11 +55,30 @@ public class JobExecutionService {
             return;
         }
 
+        WorkflowExecution workflowExecution = findWorkflowExecutionOrThrow(jobExecution.getExecutionId());
+
+        if (workflowExecution.getStatus() == WorkflowExecutionStatus.CANCELLED) {
+            log.info("Workflow execution '{}' is cancelled, skipping job '{}'", workflowExecution.getId(), jobExecutionId);
+            cancel(jobExecution);
+            return;
+        }
+
+        WorkflowStep step = findWorkflowStepOrThrow(jobExecution.getStepId());
+        StepHandler handler = findHandlerOrThrow(step.getStepType());
+
         updateStatus(jobExecutionId, JobExecutionStatus.RUNNING);
 
-        doWork();
+        handler.execute(new StepContext(
+            jobExecutionId,
+            workflowExecution.getId(),
+            step.getId(),
+            step.getStepType(),
+            step.getStepOrder(),
+            readConfig(step.getConfig())
+        ));
 
-        updateStatus(jobExecutionId, JobExecutionStatus.COMPLETED);
+        // Published only once the completion has committed, so the next job never starts ahead of this one.
+        completeAndFindNext(jobExecution, step).ifPresent(jobPublisher::publish);
     }
 
     public int incrementAttemptCount(UUID jobExecutionId, String errorMessage) {
@@ -53,11 +95,72 @@ public class JobExecutionService {
         });
     }
 
+    // Called once a job has run out of retries, so the gateway can find and retry it.
+    public void markFailed(UUID jobExecutionId) {
+        transactionTemplate.executeWithoutResult(txStatus -> {
+            Optional<JobExecution> jobExecution = jobExecutionRepository.findJobExecutionById(jobExecutionId);
+
+            if (jobExecution.isEmpty() || FINISHED_STATUSES.contains(jobExecution.get().getStatus())) {
+                return;
+            }
+
+            jobExecutionRepository.updateJobExecution(
+                jobExecutionId, new UpdateJobExecution(JobExecutionStatus.FAILED, null, null)
+            );
+
+            workflowExecutionRepository.transitionStatus(
+                jobExecution.get().getExecutionId(), WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.FAILED
+            );
+        });
+    }
+
+    private Optional<JobMessage> completeAndFindNext(JobExecution jobExecution, WorkflowStep step) {
+        return transactionTemplate.execute(txStatus -> {
+            jobExecutionRepository.updateJobExecution(
+                jobExecution.getId(), new UpdateJobExecution(
+                    JobExecutionStatus.COMPLETED, null, null
+                )
+            );
+
+            // Re-read so a cancel recorded while the step was running stops the next step from being queued.
+            WorkflowExecution workflowExecution = findWorkflowExecutionOrThrow(jobExecution.getExecutionId());
+
+            if (workflowExecution.getStatus() != WorkflowExecutionStatus.RUNNING) {
+                log.info("Workflow execution '{}' is {}, not queueing its next step",
+                    workflowExecution.getId(), workflowExecution.getStatus());
+                return Optional.<JobMessage>empty();
+            }
+
+            Optional<JobExecution> next = jobExecutionRepository.findNextJobExecution(
+                workflowExecution.getId(), step.getStepOrder()
+            );
+
+            if (next.isEmpty()) {
+                workflowExecutionRepository.transitionStatus(
+                    workflowExecution.getId(), WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.COMPLETED
+                );
+                log.info("Workflow execution '{}' completed", workflowExecution.getId());
+            }
+
+            return next.map(job -> new JobMessage(job.getId(), job.getExecutionId(), job.getStepId()));
+        });
+    }
+
+    private void cancel(JobExecution jobExecution) {
+        if (jobExecution.getStatus() != JobExecutionStatus.CANCELLED) {
+            updateStatus(jobExecution.getId(), JobExecutionStatus.CANCELLED);
+        }
+    }
+
     // Each status change commits on its own so RUNNING is visible while the work is in progress.
     private void updateStatus(UUID jobExecutionId, JobExecutionStatus status) {
         transactionTemplate.executeWithoutResult(txStatus ->
             jobExecutionRepository.updateJobExecution(jobExecutionId, new UpdateJobExecution(status, null, null))
         );
+    }
+
+    private JsonNode readConfig(String config) {
+        return config == null ? null : objectMapper.readTree(config);
     }
 
     private JobExecution findJobExecutionOrThrow(UUID jobExecutionId) {
@@ -68,13 +171,27 @@ public class JobExecutionService {
             ));
     }
 
-    // Stands in for real step work until the step handlers exist.
-    private void doWork() {
-        try {
-            Thread.sleep(workerSettings.simulatedWorkDuration().toMillis());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Job execution was interrupted", e);
-        }
+    private WorkflowExecution findWorkflowExecutionOrThrow(UUID workflowExecutionId) {
+        return workflowExecutionRepository.findWorkflowExecutionById(workflowExecutionId)
+            .orElseThrow(() -> new NotFoundException(
+                "The provided workflow execution does not exist",
+                "WORKFLOW_EXECUTION_NOT_FOUND"
+            ));
+    }
+
+    private WorkflowStep findWorkflowStepOrThrow(UUID stepId) {
+        return workflowStepRepository.findWorkflowStepById(stepId)
+            .orElseThrow(() -> new NotFoundException(
+                "The provided workflow step does not exist",
+                "WORKFLOW_STEP_NOT_FOUND"
+            ));
+    }
+
+    private StepHandler findHandlerOrThrow(StepType stepType) {
+        return stepHandlerRegistry.getHandler(stepType)
+            .orElseThrow(() -> new NotFoundException(
+                "No handler found for step type: " + stepType,
+                "STEP_HANDLER_NOT_FOUND"
+            ));
     }
 }

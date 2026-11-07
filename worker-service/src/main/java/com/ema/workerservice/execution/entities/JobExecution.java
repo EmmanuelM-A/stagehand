@@ -45,6 +45,14 @@ public class JobExecution {
     @Setter
     private Instant updatedAt;
 
+    @Column(name = "started_at")
+    @Setter
+    private Instant startedAt;
+
+    @Column(name = "finished_at")
+    @Setter
+    private Instant finishedAt;
+
     public JobExecution(
         UUID executionId,
         UUID stepId
@@ -61,6 +69,6 @@ public class JobExecution {
     public String toString() {
         return "JobExecution[executionId: " + executionId + ", stepId: " + stepId + ", status: " + status +
             ", attemptCount: " + attemptCount + ", lastError: " + lastError + ", createdAt: " + createdAt +
-            ", updatedAt: " + updatedAt + "]";
+            ", updatedAt: " + updatedAt + ", startedAt: " + startedAt + ", finishedAt: " + finishedAt + "]";
     }
 }

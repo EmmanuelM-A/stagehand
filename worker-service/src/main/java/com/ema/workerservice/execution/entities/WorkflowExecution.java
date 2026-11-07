@@ -5,14 +5,12 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Immutable;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Getter
-@Immutable
 @Table(name = "workflow_executions")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WorkflowExecution {
