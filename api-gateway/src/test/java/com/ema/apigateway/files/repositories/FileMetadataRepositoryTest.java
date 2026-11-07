@@ -1,12 +1,14 @@
 package com.ema.apigateway.files.repositories;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
+import com.ema.apigateway.support.TestUsers;
 import com.ema.apigateway.files.entities.FileMetadata;
 import com.ema.apigateway.files.repositories.interfaces.FileMetadataRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.reflect.Constructor;
@@ -18,18 +20,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
 @Transactional
-@TestPropertySource(properties = {
-        "spring.flyway.enabled=false",
-        "spring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1",
-        "spring.datasource.driverClassName=org.h2.Driver",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
-})
-class FileMetadataRepositoryTest {
+class FileMetadataRepositoryTest extends AbstractPostgresTest {
 
     @Autowired
     private FileMetadataRepository fileMetadataRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private FileMetadata newFile(UUID userId, String storageKey, String originalFilename, String contentType, Instant uploadedAt) {
         try {
@@ -55,7 +53,7 @@ class FileMetadataRepositoryTest {
 
     @Test
     void create_file_should_persist_and_assign_id() {
-        FileMetadata f = newFile(UUID.randomUUID(), "key1", "orig.txt", "text/plain", Instant.now());
+        FileMetadata f = newFile(TestUsers.persistUser(entityManager), "key1", "orig.txt", "text/plain", Instant.now());
         FileMetadata saved = fileMetadataRepository.save(f);
         assertThat(saved.getId()).isNotNull();
         Optional<FileMetadata> found = fileMetadataRepository.findById(saved.getId());
@@ -65,7 +63,7 @@ class FileMetadataRepositoryTest {
 
     @Test
     void get_file_by_id_should_return_file() {
-        FileMetadata f = newFile(UUID.randomUUID(), "key2", "file.png", "image/png", Instant.now());
+        FileMetadata f = newFile(TestUsers.persistUser(entityManager), "key2", "file.png", "image/png", Instant.now());
         FileMetadata saved = fileMetadataRepository.save(f);
         Optional<FileMetadata> found = fileMetadataRepository.findById(saved.getId());
         assertThat(found).isPresent();
@@ -74,7 +72,7 @@ class FileMetadataRepositoryTest {
 
     @Test
     void update_file_should_change_original_filename() {
-        FileMetadata f = newFile(UUID.randomUUID(), "key3", "old.mp4", "video/mp4", Instant.now());
+        FileMetadata f = newFile(TestUsers.persistUser(entityManager), "key3", "old.mp4", "video/mp4", Instant.now());
         FileMetadata saved = fileMetadataRepository.save(f);
 
         try {
@@ -92,7 +90,7 @@ class FileMetadataRepositoryTest {
 
     @Test
     void delete_file_should_remove() {
-        FileMetadata f = newFile(UUID.randomUUID(), "key4", "del.txt", "text/plain", Instant.now());
+        FileMetadata f = newFile(TestUsers.persistUser(entityManager), "key4", "del.txt", "text/plain", Instant.now());
         FileMetadata saved = fileMetadataRepository.save(f);
         UUID id = saved.getId();
 
@@ -113,7 +111,7 @@ class FileMetadataRepositoryTest {
 
     @Test
     void create_file_with_null_storage_key_should_throw_data_integrity_violation() {
-        FileMetadata f = newFile(UUID.randomUUID(), null, "a.txt", "text/plain", Instant.now());
+        FileMetadata f = newFile(TestUsers.persistUser(entityManager), null, "a.txt", "text/plain", Instant.now());
         assertThrows(DataIntegrityViolationException.class, () -> fileMetadataRepository.saveAndFlush(f));
     }
 }

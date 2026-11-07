@@ -1,5 +1,7 @@
 package com.ema.apigateway.integration.workflow.repositories;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
+import com.ema.apigateway.support.TestUsers;
 import com.ema.apigateway.config.settings.RepositorySettings;
 import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.shared.execution.StepType;
@@ -12,10 +14,8 @@ import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -23,14 +23,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.ema.apigateway.support.JsonAssertions.assertSameJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
 @Transactional
-@ActiveProfiles("test")
 @Tag("integration:db-repo")
-class WorkflowStepRepositoryTest {
+class WorkflowStepRepositoryTest extends AbstractPostgresTest {
 
     @Autowired
     private WorkflowStepRepository workflowStepRepository;
@@ -42,7 +41,7 @@ class WorkflowStepRepositoryTest {
     private EntityManager entityManager;
 
     private Workflow persistWorkflow() {
-        Workflow workflow = new Workflow(UUID.randomUUID(), "Parent Workflow");
+        Workflow workflow = new Workflow(TestUsers.persistUser(entityManager), "Parent Workflow");
         entityManager.persist(workflow);
         entityManager.flush();
         return workflow;
@@ -347,9 +346,9 @@ class WorkflowStepRepositoryTest {
         WorkflowStep fromDb2 = entityManager.find(WorkflowStep.class, step2.getId());
 
         assertThat(fromDb1.getStepOrder()).isEqualTo(10);
-        assertThat(fromDb1.getConfig()).isEqualTo("{\"updated\":true}");
+        assertSameJson(fromDb1.getConfig(), "{\"updated\":true}");
         assertThat(fromDb2.getStepOrder()).isEqualTo(20);
-        assertThat(fromDb2.getConfig()).isEqualTo("{\"updated\":true}");
+        assertSameJson(fromDb2.getConfig(), "{\"updated\":true}");
     }
 
     @Test
@@ -388,7 +387,7 @@ class WorkflowStepRepositoryTest {
 
         for (WorkflowStep step : seeded) {
             WorkflowStep fromDb = entityManager.find(WorkflowStep.class, step.getId());
-            assertThat(fromDb.getConfig()).isEqualTo("{\"updated\":true}");
+            assertSameJson(fromDb.getConfig(), "{\"updated\":true}");
         }
     }
 

@@ -1,5 +1,6 @@
 package com.ema.apigateway.integration.auth.repositories;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.UserRepository;
@@ -11,8 +12,6 @@ import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
@@ -21,11 +20,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
 @Transactional
-@ActiveProfiles("test")
 @Tag("integration:db-repo")
-class UserRepositoryTest {
+class UserRepositoryTest extends AbstractPostgresTest {
 
     @Autowired
     private UserRepository userRepository;

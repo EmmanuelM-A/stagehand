@@ -1,5 +1,6 @@
 package com.ema.apigateway.e2e;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -7,11 +8,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -36,13 +35,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * End-to-end tests for WorkflowController.
  * Requests run through the real servlet stack: Spring Security's filter chain,
- * AuthenticationFilter, the controller, the service, the repositories and H2.
+ * AuthenticationFilter, the controller, the service, the repositories and Postgres.
  * The class has no test-managed transaction, so every request commits for real.
  */
-@SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
-class WorkflowControllerTest {
+class WorkflowControllerTest extends AbstractPostgresTest {
 
     private static final String PASSWORD = "P@ssword123";
     private static final String WORKFLOWS = "/api/v1/workflows";

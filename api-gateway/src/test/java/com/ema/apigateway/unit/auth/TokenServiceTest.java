@@ -1,14 +1,13 @@
 package com.ema.apigateway.unit.auth;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
 import com.ema.apigateway.auth.services.TokenService;
 import com.ema.apigateway.exceptions.ApiException;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.ActiveProfiles;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -18,9 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mockStatic;
 
-@SpringBootTest
-@ActiveProfiles("test")
-class TokenServiceTest {
+class TokenServiceTest extends AbstractPostgresTest {
 
     @Autowired
     private TokenService tokenService;

@@ -20,8 +20,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -46,7 +44,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * request commits for real, and RabbitMQ is the test profile's mock template.
  */
 @AutoConfigureMockMvc
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ExecutionControllerTest extends AbstractPostgresTest {
 
     private static final String PASSWORD = "P@ssword123";

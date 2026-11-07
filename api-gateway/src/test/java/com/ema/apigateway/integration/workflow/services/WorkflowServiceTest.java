@@ -1,5 +1,6 @@
 package com.ema.apigateway.integration.workflow.services;
  
+import com.ema.apigateway.support.AbstractPostgresTest;
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.exceptions.BadRequestException;
@@ -21,10 +22,8 @@ import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
  
@@ -39,14 +38,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
  
+import static com.ema.apigateway.support.JsonAssertions.assertSameJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
  
-@SpringBootTest
 @Transactional
-@ActiveProfiles("test")
 @Tag("integration:service")
-class WorkflowServiceTest {
+class WorkflowServiceTest extends AbstractPostgresTest {
  
     @Autowired
     private WorkflowService workflowService;
@@ -150,7 +148,7 @@ class WorkflowServiceTest {
         assertThat(steps).hasSize(3);
         assertThat(steps.get(0).getStepOrder()).isEqualTo(0);
         assertThat(steps.get(0).getStepType()).isEqualTo(StepType.VALIDATE);
-        assertThat(steps.get(0).getConfig()).isEqualTo("{\"index\":0}");
+        assertSameJson(steps.get(0).getConfig(), "{\"index\":0}");
         assertThat(steps.get(1).getStepOrder()).isEqualTo(1);
         assertThat(steps.get(1).getStepType()).isEqualTo(StepType.TRANSFORM);
         assertThat(steps.get(2).getStepOrder()).isEqualTo(2);
@@ -445,13 +443,13 @@ class WorkflowServiceTest {
  
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getStepOrder()).isEqualTo(5);
-        assertThat(result.get(0).getConfig()).isEqualTo("{\"updated\":true}");
+        assertSameJson(result.get(0).getConfig(), "{\"updated\":true}");
  
         clearPersistenceContext();
  
         WorkflowStep fromDb = entityManager.find(WorkflowStep.class, step.getId());
         assertThat(fromDb.getStepOrder()).isEqualTo(5);
-        assertThat(fromDb.getConfig()).isEqualTo("{\"updated\":true}");
+        assertSameJson(fromDb.getConfig(), "{\"updated\":true}");
     }
  
     @Test
@@ -469,7 +467,7 @@ class WorkflowServiceTest {
  
         WorkflowStep fromDb = entityManager.find(WorkflowStep.class, step.getId());
         assertThat(fromDb.getStepOrder()).isEqualTo(3);
-        assertThat(fromDb.getConfig()).isEqualTo("{\"original\":true}");
+        assertSameJson(fromDb.getConfig(), "{\"original\":true}");
     }
  
     @Test

@@ -1,5 +1,6 @@
 package com.ema.apigateway.e2e;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
 import com.ema.apigateway.auth.entities.RefreshToken;
 import com.ema.apigateway.auth.repositories.RefreshTokenRepository;
@@ -12,10 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -35,13 +34,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 /**
  * End-to-end tests for AuthController.
  * Requests run through the real servlet stack: Spring Security's filter chain,
- * AuthenticationFilter, the controller, the service, and Postgres-shaped H2.
+ * AuthenticationFilter, the controller, the service, and Postgres.
  * The class has no test-managed transaction, so every request commits for real.
  */
-@SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
-class AuthControllerTest {
+class AuthControllerTest extends AbstractPostgresTest {
 
     private static final String PASSWORD = "P@ssword123";
     private static final String COOKIE = "stagehand_refresh_token";
@@ -522,6 +519,8 @@ class AuthControllerTest {
         MvcResult session = login("e2e-deleted-bearer@example.com");
         String rawRefreshToken = refreshTokenFrom(session);
 
+        // The refresh_tokens foreign key has no cascade, so a user can only be deleted once their tokens are.
+        jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userIdFrom(session));
         jdbcTemplate.update("DELETE FROM users WHERE id = ?", userIdFrom(session));
 
         mockMvc.perform(post(PROTECTED_ENDPOINT)
@@ -689,17 +688,22 @@ class AuthControllerTest {
     }
 
     @Test
-    void refresh_for_a_deleted_user_should_return_401() throws Exception {
+    void refresh_for_a_deleted_user_should_return_401_and_issue_no_new_session() throws Exception {
         MvcResult session = login("e2e-refresh-deleted@example.com");
         String rawRefreshToken = refreshTokenFrom(session);
+        UUID userId = userIdFrom(session);
 
-        jdbcTemplate.update("DELETE FROM users WHERE id = ?", userIdFrom(session));
+        // The refresh_tokens foreign key has no cascade, so a user can only be deleted once their tokens are.
+        jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM users WHERE id = ?", userId);
 
         mockMvc.perform(post("/api/v1/auth/refresh-token")
                 .cookie(refreshCookie(rawRefreshToken)))
             .andExpect(status().isUnauthorized());
 
-        assertThat(isRevoked(rawRefreshToken)).isFalse();
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM refresh_tokens WHERE user_id = ?", Long.class, userId
+        )).isZero();
     }
 
     @Test

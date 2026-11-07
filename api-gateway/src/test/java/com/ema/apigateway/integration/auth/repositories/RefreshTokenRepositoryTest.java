@@ -1,5 +1,7 @@
 package com.ema.apigateway.integration.auth.repositories;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
+import com.ema.apigateway.support.TestUsers;
 import com.ema.apigateway.auth.entities.RefreshToken;
 import com.ema.apigateway.auth.repositories.RefreshTokenRepository;
 import com.ema.apigateway.exceptions.ConflictException;
@@ -10,8 +12,6 @@ import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -21,11 +21,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
-@ActiveProfiles("test")
 @Transactional
 @Tag("integration:db-repo")
-class RefreshTokenRepositoryTest {
+class RefreshTokenRepositoryTest extends AbstractPostgresTest {
 
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
@@ -56,7 +54,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void save_refresh_token_should_persist_and_assign_id() {
-        RefreshToken saved = persistToken(UUID.randomUUID(), "hash1");
+        RefreshToken saved = persistToken(TestUsers.persistUser(entityManager), "hash1");
 
         assertThat(saved.getId()).isNotNull();
         assertThat(saved.getTokenHash()).isEqualTo("hash1");
@@ -65,7 +63,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void save_refresh_token_should_store_all_fields_in_database() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
         Instant expiresAt = Instant.now().plusSeconds(3600);
         RefreshToken saved = refreshTokenRepository.saveRefreshToken(
             new RefreshToken(userId, "fields-hash", expiresAt)
@@ -85,10 +83,10 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void save_refresh_token_with_duplicate_hash_should_throw_conflict_exception() {
-        persistToken(UUID.randomUUID(), "duplicate-hash");
+        persistToken(TestUsers.persistUser(entityManager), "duplicate-hash");
 
         RefreshToken duplicate = new RefreshToken(
-            UUID.randomUUID(), "duplicate-hash", Instant.now().plusSeconds(3600)
+            TestUsers.persistUser(entityManager), "duplicate-hash", Instant.now().plusSeconds(3600)
         );
 
         assertThrows(ConflictException.class, () -> refreshTokenRepository.saveRefreshToken(duplicate));
@@ -96,7 +94,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void save_refresh_token_that_is_already_persisted_should_throw_database_exception() {
-        RefreshToken saved = persistToken(UUID.randomUUID(), "detached-hash");
+        RefreshToken saved = persistToken(TestUsers.persistUser(entityManager), "detached-hash");
         entityManager.detach(saved);
 
         assertThrows(DatabaseException.class, () -> refreshTokenRepository.saveRefreshToken(saved));
@@ -111,7 +109,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void find_by_token_hash_should_return_token() {
-        RefreshToken saved = persistToken(UUID.randomUUID(), "lookup-hash");
+        RefreshToken saved = persistToken(TestUsers.persistUser(entityManager), "lookup-hash");
 
         Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash("lookup-hash");
 
@@ -122,8 +120,8 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void find_by_token_hash_should_match_exact_hash_only() {
-        persistToken(UUID.randomUUID(), "first-hash");
-        RefreshToken second = persistToken(UUID.randomUUID(), "second-hash");
+        persistToken(TestUsers.persistUser(entityManager), "first-hash");
+        RefreshToken second = persistToken(TestUsers.persistUser(entityManager), "second-hash");
 
         Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash("second-hash");
 
@@ -133,7 +131,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void find_by_token_hash_should_return_revoked_token() {
-        RefreshToken saved = persistRevokedToken(UUID.randomUUID(), "revoked-lookup-hash");
+        RefreshToken saved = persistRevokedToken(TestUsers.persistUser(entityManager), "revoked-lookup-hash");
 
         Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash("revoked-lookup-hash");
 
@@ -163,7 +161,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void revoke_token_should_set_revoked_and_return_true() {
-        RefreshToken saved = persistToken(UUID.randomUUID(), "revoke-hash");
+        RefreshToken saved = persistToken(TestUsers.persistUser(entityManager), "revoke-hash");
 
         boolean revoked = refreshTokenRepository.revokeToken(saved.getId());
 
@@ -173,7 +171,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void revoke_token_should_leave_other_tokens_of_same_user_active() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
         RefreshToken target = persistToken(userId, "target-token-hash");
         RefreshToken sibling = persistToken(userId, "sibling-token-hash");
 
@@ -192,7 +190,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void revoke_token_that_is_already_revoked_should_return_false() {
-        RefreshToken saved = persistRevokedToken(UUID.randomUUID(), "already-revoked");
+        RefreshToken saved = persistRevokedToken(TestUsers.persistUser(entityManager), "already-revoked");
 
         boolean revoked = refreshTokenRepository.revokeToken(saved.getId());
 
@@ -201,7 +199,7 @@ class RefreshTokenRepositoryTest {
 
     @Test
     void revoke_token_twice_should_return_true_then_false() {
-        RefreshToken saved = persistToken(UUID.randomUUID(), "twice-hash");
+        RefreshToken saved = persistToken(TestUsers.persistUser(entityManager), "twice-hash");
 
         boolean first = refreshTokenRepository.revokeToken(saved.getId());
         boolean second = refreshTokenRepository.revokeToken(saved.getId());

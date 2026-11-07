@@ -1,5 +1,7 @@
 package com.ema.apigateway.integration.workflow.repositories;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
+import com.ema.apigateway.support.TestUsers;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.repositories.WorkflowRepository;
@@ -9,10 +11,8 @@ import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,11 +30,9 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@SpringBootTest
 @Transactional
-@ActiveProfiles("test")
 @Tag("integration:db-repo")
-class WorkflowRepositoryTest {
+class WorkflowRepositoryTest extends AbstractPostgresTest {
 
     @Autowired
     private WorkflowRepository workflowRepository;
@@ -100,7 +98,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void create_should_persist_and_assign_id() {
-        Workflow workflow = buildWorkflowEntity(UUID.randomUUID(), "Test Workflow");
+        Workflow workflow = buildWorkflowEntity(TestUsers.persistUser(entityManager), "Test Workflow");
 
         Workflow result = workflowRepository.create(workflow);
 
@@ -115,7 +113,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void find_workflow_by_id_should_return_workflow() {
-        Workflow workflow = buildWorkflowEntity(UUID.randomUUID(), "Test Workflow");
+        Workflow workflow = buildWorkflowEntity(TestUsers.persistUser(entityManager), "Test Workflow");
         persistAndFlush(workflow);
 
         clearPersistenceContext();
@@ -146,7 +144,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void list_workflows_for_user_should_return_paged_results() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
 
         List<Workflow> workflows = List.of(
             buildWorkflowEntity(userId, "Workflow 1"),
@@ -168,8 +166,8 @@ class WorkflowRepositoryTest {
 
     @Test
     void list_workflows_for_user_should_return_only_that_users_workflows() {
-        UUID userA = UUID.randomUUID();
-        UUID userB = UUID.randomUUID();
+        UUID userA = TestUsers.persistUser(entityManager);
+        UUID userB = TestUsers.persistUser(entityManager);
 
         List<Workflow> workflowsA = List.of(
             buildWorkflowEntity(userA, "Workflow A1"),
@@ -197,7 +195,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void list_workflows_for_user_should_return_the_correct_page_slice() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
 
         List<Workflow> workflows = List.of(
             buildWorkflowEntity(userId, "Workflow 1"),
@@ -239,7 +237,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void list_workflows_for_user_should_return_empty_list_if_user_has_no_workflows() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
 
         Page<Workflow> page = workflowRepository.listWorkflowsForUser(
             userId, PageRequest.of(0, 10)
@@ -251,7 +249,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void list_workflows_for_user_should_return_empty_content_for_page_beyond_available_data() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
 
         List<Workflow> workflows = List.of(
             buildWorkflowEntity(userId, "Workflow 1"),
@@ -274,7 +272,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void delete_workflow_by_id_should_return_true_for_existing_id() {
-        Workflow seeded = persistAndFlush(buildWorkflowEntity(UUID.randomUUID(), "To Delete"));
+        Workflow seeded = persistAndFlush(buildWorkflowEntity(TestUsers.persistUser(entityManager), "To Delete"));
 
         boolean result = workflowRepository.deleteWorkflowById(seeded.getId());
 
@@ -283,7 +281,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void delete_workflow_by_id_should_remove_workflow_from_database() {
-        Workflow seeded = persistAndFlush(buildWorkflowEntity(UUID.randomUUID(), "To Delete"));
+        Workflow seeded = persistAndFlush(buildWorkflowEntity(TestUsers.persistUser(entityManager), "To Delete"));
 
         workflowRepository.deleteWorkflowById(seeded.getId());
 
@@ -301,7 +299,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void delete_workflow_by_id_should_not_change_row_count_for_non_existent_id() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
         persistAndFlush(buildWorkflowEntity(userId, "Untouched"));
 
         clearPersistenceContext();
@@ -319,7 +317,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void update_workflow_should_change_name_for_correct_version() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
         Workflow seeded = persistAndFlush(buildWorkflowEntity(userId, "Old Name"));
         int seededVersion = seeded.getVersion();
 
@@ -340,7 +338,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void update_workflow_should_increment_version_for_correct_version() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
         Workflow seeded = persistAndFlush(buildWorkflowEntity(userId, "Old Name"));
         int seededVersion = seeded.getVersion();
 
@@ -358,7 +356,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void update_workflow_should_throw_exception_for_stale_version() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
         Workflow seeded = persistAndFlush(buildWorkflowEntity(userId, "Name"));
 
         clearPersistenceContext();
@@ -371,8 +369,8 @@ class WorkflowRepositoryTest {
 
     @Test
     void update_workflow_should_throw_exception_for_wrong_user_id() {
-        UUID ownerUserId = UUID.randomUUID();
-        UUID otherUserId = UUID.randomUUID();
+        UUID ownerUserId = TestUsers.persistUser(entityManager);
+        UUID otherUserId = TestUsers.persistUser(entityManager);
         Workflow seeded = persistAndFlush(buildWorkflowEntity(ownerUserId, "Name"));
 
         clearPersistenceContext();
@@ -385,8 +383,8 @@ class WorkflowRepositoryTest {
 
     @Test
     void update_workflow_should_not_change_workflow_for_wrong_user_id() {
-        UUID ownerUserId = UUID.randomUUID();
-        UUID otherUserId = UUID.randomUUID();
+        UUID ownerUserId = TestUsers.persistUser(entityManager);
+        UUID otherUserId = TestUsers.persistUser(entityManager);
         Workflow seeded = persistAndFlush(buildWorkflowEntity(ownerUserId, "Name"));
 
         clearPersistenceContext();
@@ -408,7 +406,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void update_workflow_should_throw_exception_for_non_existent_workflow_id() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
 
         Workflow toUpdate = buildWorkflowWithId(userId, UUID.randomUUID());
 
@@ -417,7 +415,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void update_workflow_should_allow_only_one_concurrent_update_to_succeed() throws Exception {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
         Workflow seeded = persistAndFlush(buildWorkflowEntity(userId, "Race Condition Workflow"));
         UUID workflowId = seeded.getId();
         int seededVersion = seeded.getVersion();
@@ -491,7 +489,7 @@ class WorkflowRepositoryTest {
 
     @Test
     void workflow_exists_should_return_true_for_existing_id() {
-        Workflow seeded = persistAndFlush(buildWorkflowEntity(UUID.randomUUID(), "Exists"));
+        Workflow seeded = persistAndFlush(buildWorkflowEntity(TestUsers.persistUser(entityManager), "Exists"));
 
         assertThat(workflowRepository.workflowExists(seeded.getId())).isTrue();
     }
@@ -506,7 +504,7 @@ class WorkflowRepositoryTest {
     // Catches missing indexes on workflow.userId, which a mocked test would never reveal.
     @Test
     void list_workflows_for_user_should_perform_within_reasonable_time_for_large_dataset() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = TestUsers.persistUser(entityManager);
         int totalWorkflows = 500;
 
         for (int i = 0; i < totalWorkflows; i++) {

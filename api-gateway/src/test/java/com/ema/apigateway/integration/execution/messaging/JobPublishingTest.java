@@ -20,8 +20,6 @@ import org.mockito.Mockito;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
@@ -44,7 +42,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
  * These tests commit real data, so they run outside the usual rolled-back test transaction and clean up after
  * themselves.
  */
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Tag("integration:messaging")
 class JobPublishingTest extends AbstractPostgresTest {
 

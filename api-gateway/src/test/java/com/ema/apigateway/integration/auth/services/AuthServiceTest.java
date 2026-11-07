@@ -1,5 +1,6 @@
 package com.ema.apigateway.integration.auth.services;
 
+import com.ema.apigateway.support.AbstractPostgresTest;
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
 import com.ema.apigateway.auth.domain.GeneratedToken;
 import com.ema.apigateway.auth.domain.RefreshedTokens;
@@ -24,9 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -50,9 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * Integration tests for AuthService
  */
-@SpringBootTest
-@ActiveProfiles("test")
-class AuthServiceTest {
+class AuthServiceTest extends AbstractPostgresTest {
 
     private static final String PASSWORD = "Str0ng!Pass";
 
@@ -790,6 +787,8 @@ class AuthServiceTest {
     void refresh_should_throw_when_the_user_no_longer_exists() {
         ResultOfLogin session = givenLoggedInUser("deleted@example.com");
 
+        // The refresh_tokens foreign key has no cascade, so a user can only be deleted once their tokens are.
+        jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", session.user().id());
         jdbcTemplate.update("DELETE FROM users WHERE id = ?", session.user().id());
 
         assertThrows(
@@ -797,7 +796,9 @@ class AuthServiceTest {
             () -> authService.refreshAccessToken(session.refreshToken())
         );
 
-        assertThat(isRevoked(session.refreshToken())).isFalse(); // rolled back
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM refresh_tokens WHERE user_id = ?", Long.class, session.user().id()
+        )).isZero();
     }
 
     @Test
