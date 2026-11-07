@@ -1,7 +1,7 @@
 package com.ema.apigateway.workflow.dto;
 
 
-import com.ema.apigateway.workflow.domain.StepType;
+import com.ema.shared.execution.StepType;
 
 public record ViewableWorkflowStep(
     int stepOrder,

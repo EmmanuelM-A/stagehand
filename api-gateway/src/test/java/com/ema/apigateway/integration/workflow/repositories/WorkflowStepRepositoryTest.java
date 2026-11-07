@@ -2,7 +2,7 @@ package com.ema.apigateway.integration.workflow.repositories;
 
 import com.ema.apigateway.config.settings.RepositorySettings;
 import com.ema.apigateway.exceptions.DatabaseException;
-import com.ema.apigateway.workflow.domain.StepType;
+import com.ema.shared.execution.StepType;
 import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.apigateway.workflow.repositories.WorkflowStepRepository;

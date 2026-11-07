@@ -1,4 +1,4 @@
-package com.ema.apigateway.workflow.domain;
+package com.ema.shared.execution;
 
 public enum StepType {
     VALIDATE,

@@ -1,6 +1,6 @@
 package com.ema.apigateway.workflow.entities;
 
-import com.ema.apigateway.workflow.domain.StepType;
+import com.ema.shared.execution.StepType;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;

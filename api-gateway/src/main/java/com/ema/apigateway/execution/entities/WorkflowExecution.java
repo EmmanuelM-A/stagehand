@@ -1,5 +1,6 @@
 package com.ema.apigateway.execution.entities;
 
+import com.ema.shared.execution.WorkflowExecutionStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -18,9 +19,10 @@ public class WorkflowExecution {
     @Column(name = "workflow_id", nullable = false)
     private UUID workflowId;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Setter
-    private String status;
+    private WorkflowExecutionStatus status;
 
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;

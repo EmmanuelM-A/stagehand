@@ -6,7 +6,7 @@ import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
-import com.ema.apigateway.workflow.domain.StepType;
+import com.ema.shared.execution.StepType;
 import com.ema.apigateway.workflow.dto.CreateWorkflow;
 import com.ema.apigateway.workflow.dto.CreateWorkflowStep;
 import com.ema.apigateway.workflow.dto.UpdateWorkflow;
