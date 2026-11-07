@@ -1,6 +1,8 @@
 package com.ema.apigateway.workflow.controllers;
 
 import com.ema.apigateway.auth.domain.AuthenticatedUser;
+import com.ema.apigateway.execution.dto.ViewableWorkflowExecution;
+import com.ema.apigateway.execution.services.ExecutionService;
 import com.ema.apigateway.responses.ApiResponse;
 import com.ema.apigateway.responses.SuccessResponse;
 import com.ema.apigateway.workflow.dto.*;
@@ -25,9 +27,14 @@ import java.util.UUID;
 @Slf4j
 public class WorkflowController {
     private final WorkflowService workflowService;
+    private final ExecutionService executionService;
 
-    public WorkflowController(WorkflowService workflowService) {
+    public WorkflowController(
+        WorkflowService workflowService,
+        ExecutionService executionService
+    ) {
         this.workflowService = workflowService;
+        this.executionService = executionService;
     }
 
     @PostMapping("")
@@ -145,4 +152,38 @@ public class WorkflowController {
         );
     }
 
+    // /////////////////////// Workflow Execution Endpoints ///////////////////////
+
+    @PostMapping("/{workflowId}/executions")
+    public ResponseEntity<SuccessResponse<ViewableWorkflowExecution>> startExecution(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+        @PathVariable UUID workflowId
+    ) {
+        ViewableWorkflowExecution execution = executionService.startExecution(
+            workflowId, authenticatedUser.userId()
+        );
+
+        return ApiResponse.success(
+            HttpStatus.CREATED,
+            "Workflow execution started successfully",
+            execution
+        );
+    }
+
+    @GetMapping("/{workflowId}/executions")
+    public ResponseEntity<SuccessResponse<Page<ViewableWorkflowExecution>>> listExecutions(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+        @PathVariable UUID workflowId,
+        @PageableDefault(size = 10) Pageable paginate
+    ) {
+        Page<ViewableWorkflowExecution> executions = executionService.listExecutions(
+            workflowId, authenticatedUser.userId(), paginate
+        );
+
+        return ApiResponse.success(
+            HttpStatus.OK,
+            "Workflow executions retrieved successfully",
+            executions
+        );
+    }
 }
