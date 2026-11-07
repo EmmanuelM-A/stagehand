@@ -5,6 +5,7 @@ import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
+import com.ema.apigateway.execution.dto.ViewableJobExecution;
 import com.ema.apigateway.execution.dto.ViewableWorkflowExecution;
 import com.ema.apigateway.execution.entities.JobExecution;
 import com.ema.apigateway.execution.entities.WorkflowExecution;
@@ -129,6 +130,97 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         assertThrows(ForbiddenException.class, () ->
             executionService.listExecutions(workflow.getId(), other.getId(), PageRequest.of(0, 10))
         );
+    }
+
+    @Test
+    void start_execution_should_reject_an_unknown_user_and_save_nothing() {
+        User owner = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(owner.getId(), 1);
+
+        assertThrows(NotFoundException.class, () -> executionService.startExecution(workflow.getId(), UUID.randomUUID()));
+
+        assertThat(countRuns(workflow.getId())).isZero();
+        assertThat(publishedMessages()).isEmpty();
+    }
+
+    @Test
+    void get_execution_should_return_the_owners_run() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(user.getId(), 1);
+        WorkflowExecution run = persistRun(workflow.getId(), WorkflowExecutionStatus.RUNNING);
+
+        ViewableWorkflowExecution result = executionService.getExecution(run.getId(), user.getId());
+
+        assertThat(result.id()).isEqualTo(run.getId());
+        assertThat(result.workflowId()).isEqualTo(workflow.getId());
+        assertThat(result.status()).isEqualTo(WorkflowExecutionStatus.RUNNING);
+    }
+
+    @Test
+    void get_execution_should_reject_an_unknown_run() {
+        User user = persistUser();
+
+        assertThrows(NotFoundException.class, () -> executionService.getExecution(UUID.randomUUID(), user.getId()));
+    }
+
+    @Test
+    void list_jobs_for_execution_should_return_the_runs_jobs_in_step_order() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(user.getId(), 3);
+        WorkflowExecution run = persistRun(workflow.getId(), WorkflowExecutionStatus.RUNNING);
+        List<JobExecution> jobs = persistJobs(run, workflow.getId(),
+            JobExecutionStatus.COMPLETED, JobExecutionStatus.RUNNING, JobExecutionStatus.PENDING);
+
+        Page<ViewableJobExecution> page = executionService.listJobsForExecution(
+            run.getId(), user.getId(), PageRequest.of(0, 10)
+        );
+
+        assertThat(page.getContent()).extracting(ViewableJobExecution::id)
+            .containsExactly(jobs.get(0).getId(), jobs.get(1).getId(), jobs.get(2).getId());
+        assertThat(page.getContent()).extracting(ViewableJobExecution::status)
+            .containsExactly(JobExecutionStatus.COMPLETED, JobExecutionStatus.RUNNING, JobExecutionStatus.PENDING);
+    }
+
+    @Test
+    void list_jobs_for_execution_should_reject_another_users_run() {
+        User owner = persistUser();
+        User other = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(owner.getId(), 1);
+        WorkflowExecution run = persistRun(workflow.getId(), WorkflowExecutionStatus.RUNNING);
+
+        assertThrows(ForbiddenException.class, () ->
+            executionService.listJobsForExecution(run.getId(), other.getId(), PageRequest.of(0, 10))
+        );
+    }
+
+    @Test
+    void cancel_execution_should_cancel_a_run_that_has_not_started() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(user.getId(), 1);
+        WorkflowExecution run = persistRun(workflow.getId(), WorkflowExecutionStatus.PENDING);
+        List<JobExecution> jobs = persistJobs(run, workflow.getId(), JobExecutionStatus.PENDING);
+
+        executionService.cancelExecution(run.getId(), user.getId());
+
+        entityManager.clear();
+        assertThat(findRun(run.getId()).getStatus()).isEqualTo(WorkflowExecutionStatus.CANCELLED);
+        assertThat(findJob(jobs.get(0)).getStatus()).isEqualTo(JobExecutionStatus.CANCELLED);
+    }
+
+    @Test
+    void retry_execution_should_reject_another_users_run_and_publish_nothing() {
+        User owner = persistUser();
+        User other = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(owner.getId(), 1);
+        WorkflowExecution run = persistRun(workflow.getId(), WorkflowExecutionStatus.FAILED);
+        List<JobExecution> jobs = persistJobs(run, workflow.getId(), JobExecutionStatus.FAILED);
+
+        assertThrows(ForbiddenException.class, () -> executionService.retryExecution(run.getId(), other.getId()));
+
+        entityManager.clear();
+        assertThat(findRun(run.getId()).getStatus()).isEqualTo(WorkflowExecutionStatus.FAILED);
+        assertThat(findJob(jobs.get(0)).getStatus()).isEqualTo(JobExecutionStatus.FAILED);
+        assertThat(publishedMessages()).isEmpty();
     }
 
     @Test
