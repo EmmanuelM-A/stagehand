@@ -10,6 +10,7 @@ import com.ema.apigateway.workflow.services.WorkflowService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,17 +26,10 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/workflows")
 @Slf4j
+@RequiredArgsConstructor
 public class WorkflowController {
     private final WorkflowService workflowService;
     private final ExecutionService executionService;
-
-    public WorkflowController(
-        WorkflowService workflowService,
-        ExecutionService executionService
-    ) {
-        this.workflowService = workflowService;
-        this.executionService = executionService;
-    }
 
     @PostMapping("")
     public ResponseEntity<SuccessResponse<ViewableWorkflow>> createWorkflow(

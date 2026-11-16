@@ -2,20 +2,20 @@ package com.ema.apigateway.auth.services;
 
 import com.ema.apigateway.auth.domain.AccessTokenPayload;
 import com.ema.apigateway.auth.domain.GeneratedToken;
+import com.ema.apigateway.auth.domain.JwtKeys;
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.config.settings.AuthSettings;
 import com.ema.apigateway.exceptions.UnauthorizedException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
@@ -23,16 +23,10 @@ import java.util.UUID;
 
 @Service
 @Validated
+@RequiredArgsConstructor
 public class JwtService {
     private final AuthSettings authSettings;
-    private final SecretKey accessTokenKey;
-    private final SecretKey refreshTokenKey;
-
-    public JwtService(AuthSettings authSettings) {
-        this.authSettings = authSettings;
-        this.accessTokenKey = Keys.hmacShaKeyFor(authSettings.accessTokenSecret().getBytes(StandardCharsets.UTF_8));
-        this.refreshTokenKey = Keys.hmacShaKeyFor(authSettings.refreshTokenSecret().getBytes(StandardCharsets.UTF_8));
-    }
+    private final JwtKeys jwtKeys;
 
     public String generateAccessToken(@NotNull AccessTokenPayload payload) {
         Instant now = Instant.now();
@@ -44,7 +38,7 @@ public class JwtService {
             .claim("role", payload.userRole().name())
             .issuedAt(Date.from(now))
             .expiration(Date.from(now.plus(authSettings.accessTokenExpiryMins(), ChronoUnit.MINUTES)))
-            .signWith(accessTokenKey)
+            .signWith(jwtKeys.accessTokenKey())
             .compact();
     }
 
@@ -56,15 +50,25 @@ public class JwtService {
             );
         }
 
-        Claims claims = extractClaims(accessToken, accessTokenKey);
+        Claims claims = extractClaims(accessToken, jwtKeys.accessTokenKey());
+
+        String subject = claims.getSubject();
+        String role = claims.get("role", String.class);
+
+        if (subject == null || role == null) {
+            throw new UnauthorizedException(
+                "Access token contains invalid claims",
+                "INVALID_ACCESS_TOKEN"
+            );
+        }
 
         try {
             return new AccessTokenPayload(
-                UUID.fromString(claims.getSubject()),
-                UserRole.valueOf(claims.get("role", String.class)),
+                UUID.fromString(subject),
+                UserRole.valueOf(role),
                 claims.get("email", String.class)
             );
-        } catch (IllegalArgumentException | NullPointerException exc) {
+        } catch (IllegalArgumentException exc) {
             throw new UnauthorizedException(
                 "Access token contains invalid claims",
                 "INVALID_ACCESS_TOKEN",
@@ -82,7 +86,7 @@ public class JwtService {
             .subject(userId.toString())
             .issuedAt(Date.from(now))
             .expiration(Date.from(expiresAt))
-            .signWith(refreshTokenKey)
+            .signWith(jwtKeys.refreshTokenKey())
             .compact();
 
         return new GeneratedToken(refreshToken, expiresAt); // DO NOT REMOVE expiresAt!! Needed elsewhere!!
@@ -97,11 +101,20 @@ public class JwtService {
             );
         }
 
-        Claims claims = extractClaims(refreshToken, refreshTokenKey);
+        Claims claims = extractClaims(refreshToken, jwtKeys.refreshTokenKey());
+
+        String subject = claims.getSubject();
+
+        if (subject == null) {
+            throw new UnauthorizedException(
+                "Refresh token contains invalid claims",
+                "INVALID_REFRESH_TOKEN"
+            );
+        }
 
         try {
-            return UUID.fromString(claims.getSubject());
-        } catch (IllegalArgumentException | NullPointerException exc) {
+            return UUID.fromString(subject);
+        } catch (IllegalArgumentException exc) {
             throw new UnauthorizedException(
                 "Refresh token contains invalid claims",
                 "INVALID_REFRESH_TOKEN",

@@ -1,29 +1,23 @@
 package com.ema.apigateway.config;
 
-import com.ema.apigateway.auth.domain.AuthenticatedUser;
 import com.ema.apigateway.auth.services.BCryptEncoder;
 import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
-import com.ema.apigateway.exceptions.UnauthorizedException;
 import com.ema.apigateway.middlewares.AuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
+@RequiredArgsConstructor
 public class AuthConfig {
 
     private final AuthenticationFilter authenticationFilter;
-
-    public AuthConfig(AuthenticationFilter authenticationFilter) {
-        this.authenticationFilter = authenticationFilter;
-    }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -31,7 +25,7 @@ public class AuthConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(

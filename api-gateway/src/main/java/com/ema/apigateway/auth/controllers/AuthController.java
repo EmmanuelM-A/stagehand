@@ -15,6 +15,7 @@ import com.ema.apigateway.responses.SuccessResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,23 +26,12 @@ import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
     private final CookieService cookieService;
     private final AuthSettings authSettings;
     private final ServerSettings serverSettings;
-
-    public AuthController(
-        AuthService authService,
-        CookieService cookieService,
-        AuthSettings authSettings,
-        ServerSettings serverSettings
-    ) {
-        this.authService = authService;
-        this.cookieService = cookieService;
-        this.authSettings = authSettings;
-        this.serverSettings = serverSettings;
-    }
 
     @PostMapping("/register")
     public ResponseEntity<SuccessResponse<ViewableUser>> register(

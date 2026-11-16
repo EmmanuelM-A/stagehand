@@ -5,6 +5,8 @@ import lombok.Getter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -28,9 +30,9 @@ public class ApiException extends RuntimeException {
     ) {
         super(message, cause);
         this.errorCode = errorCode;
-        this.details = details;
+        this.details = details == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(details));
         this.statusCode = status;
-        this.headers = headers;
+        this.headers = headers == null ? null : readOnlyCopyOf(headers);
     }
 
     public ApiException(
@@ -41,5 +43,11 @@ public class ApiException extends RuntimeException {
         HttpHeaders headers
     ) {
         this(message, errorCode, details, status, headers, null);
+    }
+
+    private static HttpHeaders readOnlyCopyOf(HttpHeaders headers) {
+        HttpHeaders copy = new HttpHeaders();
+        copy.putAll(headers);
+        return HttpHeaders.readOnlyHttpHeaders(copy);
     }
 }

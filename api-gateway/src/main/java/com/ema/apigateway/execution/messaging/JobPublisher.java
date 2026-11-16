@@ -1,6 +1,7 @@
 package com.ema.apigateway.execution.messaging;
 
 import com.ema.shared.messaging.JobQueues;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -10,12 +11,9 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class JobPublisher {
     private final RabbitTemplate rabbitTemplate;
-
-    public JobPublisher(RabbitTemplate rabbitTemplate) {
-        this.rabbitTemplate = rabbitTemplate;
-    }
 
     // Runs only after the transaction commits, so the worker never receives a job whose rows aren't saved yet.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
