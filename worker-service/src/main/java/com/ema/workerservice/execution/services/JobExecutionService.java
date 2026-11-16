@@ -97,6 +97,11 @@ public class JobExecutionService {
 
     // Called once a job has run out of retries, so the gateway can find and retry it.
     public void markFailed(UUID jobExecutionId) {
+        markFailed(jobExecutionId, null);
+    }
+
+    // A null lastError keeps the error recorded by the last failed attempt.
+    public void markFailed(UUID jobExecutionId, String lastError) {
         transactionTemplate.executeWithoutResult(txStatus -> {
             Optional<JobExecution> jobExecution = jobExecutionRepository.findJobExecutionById(jobExecutionId);
 
@@ -105,7 +110,7 @@ public class JobExecutionService {
             }
 
             jobExecutionRepository.updateJobExecution(
-                jobExecutionId, new UpdateJobExecution(JobExecutionStatus.FAILED, null, null)
+                jobExecutionId, new UpdateJobExecution(JobExecutionStatus.FAILED, null, lastError)
             );
 
             workflowExecutionRepository.transitionStatus(

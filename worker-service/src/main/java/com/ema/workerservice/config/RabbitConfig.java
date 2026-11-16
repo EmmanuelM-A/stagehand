@@ -1,9 +1,11 @@
 package com.ema.workerservice.config;
 
 import com.ema.shared.messaging.JobQueues;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.boot.amqp.autoconfigure.RabbitListenerRetrySettingsCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -72,5 +74,23 @@ public class RabbitConfig {
     @Bean
     public MessageConverter jsonMessageConverter() {
         return new JacksonJsonMessageConverter();
+    }
+
+    /**
+     * Skips listener retries for a rejected message, so it goes straight to the recoverer and the DLQ.
+     * The listener retry otherwise retries every exception, this one included.
+     */
+    @Bean
+    public RabbitListenerRetrySettingsCustomizer rejectedMessagesAreNotRetried() {
+        return settings -> settings.setExceptionPredicate(throwable -> !isRejected(throwable));
+    }
+
+    private static boolean isRejected(Throwable throwable) {
+        for (Throwable current = throwable; current != null; current = current.getCause()) {
+            if (current instanceof AmqpRejectAndDontRequeueException) {
+                return true;
+            }
+        }
+        return false;
     }
 }

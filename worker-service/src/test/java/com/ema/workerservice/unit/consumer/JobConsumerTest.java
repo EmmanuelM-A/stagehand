@@ -5,6 +5,7 @@ import com.ema.workerservice.config.settings.WorkerSettings;
 import com.ema.workerservice.consumer.JobConsumer;
 import com.ema.workerservice.exceptions.LockNotAcquiredException;
 import com.ema.workerservice.exceptions.NotFoundException;
+import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.execution.services.JobExecutionService;
 import com.ema.workerservice.lock.DistributedLockService;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,6 +88,19 @@ class JobConsumerTest {
 
         assertThatThrownBy(() -> jobConsumer.handle(message)).isInstanceOf(AmqpRejectAndDontRequeueException.class);
 
+        verify(jobExecutionService, never()).incrementAttemptCount(any(), any());
+        verify(lockService).release(lockKey, TOKEN);
+    }
+
+    @Test
+    void should_mark_the_job_failed_with_its_error_and_reject_without_retry_when_the_step_fails_permanently() {
+        givenLockIsAcquired();
+        doThrow(new StepFailedException("Row 3: expected 4 fields, found 3", "CSV_VALIDATION_FAILED"))
+            .when(jobExecutionService).process(message);
+
+        assertThatThrownBy(() -> jobConsumer.handle(message)).isInstanceOf(AmqpRejectAndDontRequeueException.class);
+
+        verify(jobExecutionService).markFailed(message.jobExecutionId(), "Row 3: expected 4 fields, found 3");
         verify(jobExecutionService, never()).incrementAttemptCount(any(), any());
         verify(lockService).release(lockKey, TOKEN);
     }

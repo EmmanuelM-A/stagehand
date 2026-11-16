@@ -2,8 +2,10 @@ package com.ema.workerservice.integration.consumer;
 
 import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.execution.StepType;
+import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
+import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.support.AbstractIntegrationTest;
@@ -137,6 +139,31 @@ class JobConsumerIntegrationTest extends AbstractIntegrationTest {
         List<Long> waits = waitsBetween(attemptTimes);
         assertThat(waits.get(0)).isGreaterThanOrEqualTo(INITIAL_INTERVAL_MILLIS);
         assertThat(waits.get(waits.size() - 1)).isGreaterThan(waits.get(0));
+    }
+
+    @Test
+    void should_fail_a_job_straight_away_without_retries_when_its_step_fails_permanently() {
+        List<JobExecution> jobs = fixtures.givenRun(StepType.TRANSFORM, StepType.NOTIFY);
+        JobExecution job = jobs.get(0);
+        JobMessage message = ExecutionFixtures.messageFor(job);
+        doThrow(new StepFailedException("Operation 1 (filterRows): column 'status' does not exist", "TRANSFORM_FAILED"))
+            .when(transformStepHandler).execute(any());
+
+        publish(message);
+
+        JobMessage deadLettered = await().atMost(Duration.ofSeconds(15)).until(
+            () -> rabbitTemplate.receiveAndConvert(JobQueues.DEAD_LETTER_QUEUE, new ParameterizedTypeReference<JobMessage>() {}),
+            received -> received != null
+        );
+        assertThat(deadLettered).isEqualTo(message);
+
+        JobExecution failed = findJobExecution(message);
+        assertThat(failed.getStatus()).isEqualTo(JobExecutionStatus.FAILED);
+        assertThat(failed.getAttemptCount()).isZero();
+        assertThat(failed.getLastError()).isEqualTo("Operation 1 (filterRows): column 'status' does not exist");
+        assertThat(fixtures.runStatus(job.getExecutionId())).isEqualTo(WorkflowExecutionStatus.FAILED);
+        assertThat(fixtures.reload(jobs.get(1)).getStatus()).isEqualTo(JobExecutionStatus.PENDING);
+        verify(jobExecutionService, times(1)).process(message);
     }
 
     /**
