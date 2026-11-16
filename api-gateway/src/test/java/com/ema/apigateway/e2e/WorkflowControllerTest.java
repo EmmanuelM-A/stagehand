@@ -112,7 +112,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
     private String workflowJson(String name, int stepCount) {
         String steps = Stream.iterate(0, i -> i + 1)
             .limit(stepCount)
-            .map(i -> stepJson(stepTypeForIndex(i), "{\"index\":" + i + "}"))
+            .map(i -> stepJson(stepTypeForIndex(i), configFor(stepTypeForIndex(i))))
             .collect(Collectors.joining(","));
 
         return "{\"name\":\"" + name + "\",\"steps\":[" + steps + "]}";
@@ -128,6 +128,15 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             case 1 -> "TRANSFORM";
             case 2 -> "GENERATE_REPORT";
             default -> "NOTIFY";
+        };
+    }
+
+    private String configFor(String stepType) {
+        return switch (stepType) {
+            case "VALIDATE" -> "{\"requiredColumns\":[\"date\"]}";
+            case "TRANSFORM" -> "{\"operations\":[{\"op\":\"trim\"}]}";
+            case "GENERATE_REPORT" -> "{\"groupBy\":\"category\"}";
+            default -> "{\"message\":\"done\"}";
         };
     }
 
@@ -242,6 +251,24 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             arguments("unknown-step-type", "{\"name\":\"demo\",\"steps\":[{\"stepType\":\"UNKNOWN_TYPE\",\"config\":\"{}\"}]}"),
             arguments("malformed-json", "{\"name\": "),
             arguments("empty-body", "")
+        );
+    }
+
+    private static Stream<Arguments> invalidStepConfigs() {
+        return Stream.of(
+            arguments("not-json", "VALIDATE", "not json"),
+            arguments("wrong-field-type", "VALIDATE", "{\"maxRows\":\"ten\"}"),
+            arguments("zero-max-rows", "VALIDATE", "{\"maxRows\":0}"),
+            arguments("unknown-key", "VALIDATE", "{\"requiredColumn\":[\"date\"]}"),
+            arguments("blank-required-column", "VALIDATE", "{\"requiredColumns\":[\"  \"]}"),
+            arguments("transform-without-config", "TRANSFORM", ""),
+            arguments("transform-empty-operations", "TRANSFORM", "{\"operations\":[]}"),
+            arguments("transform-unknown-op", "TRANSFORM", "{\"operations\":[{\"op\":\"explode\"}]}"),
+            arguments("transform-missing-op", "TRANSFORM", "{\"operations\":[{\"from\":\"a\",\"to\":\"b\"}]}"),
+            arguments("transform-rename-without-to", "TRANSFORM", "{\"operations\":[{\"op\":\"renameColumn\",\"from\":\"a\"}]}"),
+            arguments("transform-unknown-key-in-op", "TRANSFORM", "{\"operations\":[{\"op\":\"trim\",\"column\":\"a\"}]}"),
+            arguments("report-blank-group-by", "GENERATE_REPORT", "{\"groupBy\":\"  \"}"),
+            arguments("notify-message-too-long", "NOTIFY", "{\"message\":\"" + "a".repeat(1001) + "\"}")
         );
     }
 
@@ -362,6 +389,42 @@ class WorkflowControllerTest extends AbstractPostgresTest {
 
         assertThat(workflowCount()).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM workflow_steps", Integer.class)).isZero();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidStepConfigs")
+    void create_with_an_invalid_step_config_should_return_400_and_store_nothing(
+        String label, String stepType, String config
+    ) throws Exception {
+        Session session = registerAndLogin("workflow-create-invalid-config@example.com");
+        String body = "{\"name\":\"demo\",\"steps\":["
+            + stepJson("VALIDATE", configFor("VALIDATE")) + ","
+            + stepJson(stepType, config) + "]}";
+
+        mockMvc.perform(authed(post(WORKFLOWS), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isBadRequest());
+
+        assertThat(workflowCount()).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM workflow_steps", Integer.class)).isZero();
+    }
+
+    @Test
+    void create_without_config_on_steps_with_only_optional_settings_should_return_201() throws Exception {
+        Session session = registerAndLogin("workflow-create-no-config@example.com");
+        String body = "{\"name\":\"demo\",\"steps\":["
+            + "{\"stepType\":\"VALIDATE\"},"
+            + "{\"stepType\":\"GENERATE_REPORT\"},"
+            + "{\"stepType\":\"NOTIFY\"}]}";
+
+        mockMvc.perform(authed(post(WORKFLOWS), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isCreated());
+
+        assertThat(workflowCount()).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM workflow_steps", Integer.class)).isEqualTo(3);
     }
 
     @Test
@@ -611,11 +674,29 @@ class WorkflowControllerTest extends AbstractPostgresTest {
 
         mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(stepId, null, "{\"updated\":\"cfg\"}") + "]"))
+                .content("[" + stepUpdateJson(stepId, null, "{\"requiredColumns\":[\"updated-cfg\"]}") + "]"))
             .andExpect(status().isOk());
 
-        assertThat(storedConfig(stepId)).contains("updated").contains("cfg");
+        assertThat(storedConfig(stepId)).contains("updated-cfg");
         assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
+    }
+
+    @Test
+    void an_invalid_step_config_update_should_return_400_and_change_nothing() throws Exception {
+        Session session = registerAndLogin("workflow-steps-invalid-config@example.com");
+        UUID workflowId = createWorkflow(session, "invalid config", 2);
+        List<UUID> stepIds = stepIdsFor(workflowId);
+        Map<UUID, Integer> ordersBefore = stepOrdersById(workflowId);
+        String configBefore = storedConfig(stepIds.get(1));
+
+        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[" + stepUpdateJson(stepIds.get(0), 5, null) + ","
+                    + stepUpdateJson(stepIds.get(1), null, "{\"operations\":[]}") + "]"))
+            .andExpect(status().isBadRequest());
+
+        assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
+        assertThat(storedConfig(stepIds.get(1))).isEqualTo(configBefore);
     }
 
     @Test

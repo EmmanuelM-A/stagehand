@@ -25,15 +25,18 @@ public class WorkflowService {
     private final UserRepository userRepository;
     private final WorkflowRepository workflowRepository;
     private final WorkflowStepRepository workflowStepRepository;
+    private final StepConfigValidator stepConfigValidator;
 
     public WorkflowService(
         UserRepository userRepository,
         WorkflowRepository workflowRepository,
-        WorkflowStepRepository workflowStepRepository
+        WorkflowStepRepository workflowStepRepository,
+        StepConfigValidator stepConfigValidator
     ) {
         this.userRepository = userRepository;
         this.workflowRepository = workflowRepository;
         this.workflowStepRepository = workflowStepRepository;
+        this.stepConfigValidator = stepConfigValidator;
     }
 
     @Transactional
@@ -50,6 +53,11 @@ public class WorkflowService {
                 "No steps provided",
                 "CREATE_WORKFLOW_ERROR"
             );
+        }
+
+        for (int i = 0; i < data.steps().size(); i++) {
+            CreateWorkflowStep stepData = data.steps().get(i);
+            stepConfigValidator.validate(stepData.stepType(), stepData.config(), "steps[" + i + "].config");
         }
 
         verifyUserExists(userId);
@@ -213,7 +221,8 @@ public class WorkflowService {
 
         List<WorkflowStep> originalSteps = new ArrayList<>();
 
-        for(UpdateWorkflowStep step : steps) {
+        for (int i = 0; i < steps.size(); i++) {
+            UpdateWorkflowStep step = steps.get(i);
             WorkflowStep originalStep = verifyWorkflowStepExists(step.id());
 
             if(!originalStep.getWorkflowId().equals(workflowId)) {
@@ -222,6 +231,11 @@ public class WorkflowService {
                     "WORKFLOW_STEP_UPDATE_DENIED"
                 );
             }
+
+            String path = "steps[" + i + "].newConfig";
+            step.newConfig().ifPresent(
+                config -> stepConfigValidator.validate(originalStep.getStepType(), config, path)
+            );
 
             int newOrder = step.newStepOrder().orElse(originalStep.getStepOrder());
             if (newOrder < 0) {

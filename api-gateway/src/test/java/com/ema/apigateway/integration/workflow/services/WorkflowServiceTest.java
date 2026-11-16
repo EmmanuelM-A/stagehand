@@ -129,9 +129,9 @@ class WorkflowServiceTest extends AbstractPostgresTest {
         String workflowName = "Workflow " + UUID.randomUUID();
         CreateWorkflow data = buildCreateWorkflow(
             workflowName,
-            buildCreateWorkflowStep(StepType.VALIDATE, "{\"index\":0}"),
-            buildCreateWorkflowStep(StepType.TRANSFORM, "{\"index\":1}"),
-            buildCreateWorkflowStep(StepType.NOTIFY, "{\"index\":2}")
+            buildCreateWorkflowStep(StepType.VALIDATE, "{\"maxRows\":100}"),
+            buildCreateWorkflowStep(StepType.TRANSFORM, "{\"operations\":[{\"op\":\"trim\"}]}"),
+            buildCreateWorkflowStep(StepType.NOTIFY, "{\"message\":\"done\"}")
         );
  
         ViewableWorkflow savedWorkflow = workflowService.createWorkflow(data, user.getId());
@@ -148,7 +148,7 @@ class WorkflowServiceTest extends AbstractPostgresTest {
         assertThat(steps).hasSize(3);
         assertThat(steps.get(0).getStepOrder()).isEqualTo(0);
         assertThat(steps.get(0).getStepType()).isEqualTo(StepType.VALIDATE);
-        assertSameJson(steps.get(0).getConfig(), "{\"index\":0}");
+        assertSameJson(steps.get(0).getConfig(), "{\"maxRows\":100}");
         assertThat(steps.get(1).getStepOrder()).isEqualTo(1);
         assertThat(steps.get(1).getStepType()).isEqualTo(StepType.TRANSFORM);
         assertThat(steps.get(2).getStepOrder()).isEqualTo(2);
@@ -438,18 +438,18 @@ class WorkflowServiceTest extends AbstractPostgresTest {
  
         List<WorkflowStep> result = workflowService.updateWorkflowSteps(
             user.getId(), workflow.getId(),
-            List.of(new UpdateWorkflowStep(step.getId(), Optional.of(5), Optional.of("{\"updated\":true}")))
+            List.of(new UpdateWorkflowStep(step.getId(), Optional.of(5), Optional.of("{\"maxRows\":50}")))
         );
  
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getStepOrder()).isEqualTo(5);
-        assertSameJson(result.get(0).getConfig(), "{\"updated\":true}");
+        assertSameJson(result.get(0).getConfig(), "{\"maxRows\":50}");
  
         clearPersistenceContext();
  
         WorkflowStep fromDb = entityManager.find(WorkflowStep.class, step.getId());
         assertThat(fromDb.getStepOrder()).isEqualTo(5);
-        assertSameJson(fromDb.getConfig(), "{\"updated\":true}");
+        assertSameJson(fromDb.getConfig(), "{\"maxRows\":50}");
     }
  
     @Test
