@@ -3,6 +3,7 @@ package com.ema.workerservice.support;
 import com.ema.workerservice.execution.repositories.JobExecutionRepository;
 import com.ema.workerservice.execution.services.JobExecutionService;
 import com.ema.workerservice.steps.handlers.TransformStepHandler;
+import com.ema.workerservice.steps.notify.Notifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.ActiveProfiles;
@@ -39,4 +40,7 @@ public abstract class AbstractIntegrationTest extends AbstractPostgresTest {
 
     @MockitoSpyBean
     protected TransformStepHandler transformStepHandler;
+
+    @MockitoSpyBean
+    protected Notifier notifier;
 }

@@ -4,7 +4,9 @@ import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.execution.StepType;
 import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
+import com.ema.shared.steps.StepConfig;
 import com.ema.workerservice.exceptions.NotFoundException;
+import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
@@ -20,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import tools.jackson.databind.JsonNode;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Optional;
@@ -65,16 +67,18 @@ public class JobExecutionService {
 
         WorkflowStep step = findWorkflowStepOrThrow(jobExecution.getStepId());
         StepHandler handler = findHandlerOrThrow(step.getStepType());
+        StepConfig config = readConfig(step.getStepType(), step.getConfig());
 
         updateStatus(jobExecutionId, JobExecutionStatus.RUNNING);
 
         handler.execute(new StepContext(
             jobExecutionId,
             workflowExecution.getId(),
+            workflowExecution.getWorkflowId(),
             step.getId(),
             step.getStepType(),
             step.getStepOrder(),
-            readConfig(step.getConfig())
+            config
         ));
 
         // Published only once the completion has committed, so the next job never starts ahead of this one.
@@ -164,8 +168,20 @@ public class JobExecutionService {
         );
     }
 
-    private JsonNode readConfig(String config) {
-        return config == null ? null : objectMapper.readTree(config);
+    /**
+     * Parses a step's config into its shared record. The gateway already checked it, so unknown keys are
+     * ignored here, and anything that still can't be read fails the step rather than being retried.
+     */
+    private StepConfig readConfig(StepType stepType, String config) {
+        String json = config == null || config.isBlank() ? "{}" : config;
+
+        try {
+            return objectMapper.readValue(json, stepType.configType());
+        } catch (JacksonException e) {
+            throw new StepFailedException(
+                "The " + stepType.name() + " step's config could not be read", "INVALID_STEP_CONFIG"
+            );
+        }
     }
 
     private JobExecution findJobExecutionOrThrow(UUID jobExecutionId) {

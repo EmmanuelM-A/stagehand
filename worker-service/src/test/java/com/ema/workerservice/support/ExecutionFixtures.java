@@ -120,6 +120,12 @@ public class ExecutionFixtures {
         return WorkflowExecutionStatus.valueOf(status);
     }
 
+    public UUID workflowIdOf(UUID workflowExecutionId) {
+        return jdbcTemplate.queryForObject(
+            "SELECT workflow_id FROM workflow_executions WHERE id = ?", UUID.class, workflowExecutionId
+        );
+    }
+
     public Instant runFinishedAt(UUID workflowExecutionId) {
         Timestamp finishedAt = jdbcTemplate.queryForObject(
             "SELECT finished_at FROM workflow_executions WHERE id = ?", Timestamp.class, workflowExecutionId

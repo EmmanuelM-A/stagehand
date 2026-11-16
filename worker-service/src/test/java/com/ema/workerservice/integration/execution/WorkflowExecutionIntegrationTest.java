@@ -6,6 +6,8 @@ import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
 import com.ema.workerservice.execution.entities.JobExecution;
+import com.ema.workerservice.steps.handlers.NotifyStepHandler;
+import com.ema.workerservice.steps.notify.Notification;
 import com.ema.workerservice.support.AbstractIntegrationTest;
 import com.ema.workerservice.support.ExecutionFixtures;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,6 +67,9 @@ class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
         assertThat(finished.get(1).getStartedAt()).isAfterOrEqualTo(finished.get(0).getFinishedAt());
         assertThat(finished.get(2).getStartedAt()).isAfterOrEqualTo(finished.get(1).getFinishedAt());
         assertThat(fixtures.runFinishedAt(runId)).isNotNull();
+        Mockito.verify(notifier).send(new Notification(
+            fixtures.workflowIdOf(runId), runId, NotifyStepHandler.DEFAULT_MESSAGE
+        ));
     }
 
     @Test

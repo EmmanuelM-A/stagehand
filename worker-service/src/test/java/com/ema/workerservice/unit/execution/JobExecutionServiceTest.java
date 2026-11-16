@@ -4,7 +4,9 @@ import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.execution.StepType;
 import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
+import com.ema.shared.steps.ValidateConfig;
 import com.ema.workerservice.exceptions.NotFoundException;
+import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
@@ -51,6 +53,7 @@ class JobExecutionServiceTest {
     private static final int STEP_ORDER = 1;
 
     private final UUID workflowExecutionId = UUID.randomUUID();
+    private final UUID workflowId = UUID.randomUUID();
     private final UUID stepId = UUID.randomUUID();
     private final JobMessage message = new JobMessage(UUID.randomUUID(), workflowExecutionId, stepId);
     private final UUID jobExecutionId = message.jobExecutionId();
@@ -114,7 +117,7 @@ class JobExecutionServiceTest {
     void should_pass_the_step_details_and_parsed_config_to_the_handler() {
         givenJobExecution(JobExecutionStatus.PENDING, 0);
         givenWorkflowExecution(WorkflowExecutionStatus.RUNNING);
-        givenStep("{\"columns\":[\"id\"]}");
+        givenStep("{\"requiredColumns\":[\"id\"],\"maxRows\":10}");
         givenNoNextJob();
 
         jobExecutionService.process(message);
@@ -123,10 +126,40 @@ class JobExecutionServiceTest {
         verify(handler).execute(context.capture());
         assertThat(context.getValue().jobExecutionId()).isEqualTo(jobExecutionId);
         assertThat(context.getValue().executionId()).isEqualTo(workflowExecutionId);
+        assertThat(context.getValue().workflowId()).isEqualTo(workflowId);
         assertThat(context.getValue().stepId()).isEqualTo(stepId);
         assertThat(context.getValue().stepType()).isEqualTo(StepType.VALIDATE);
         assertThat(context.getValue().stepOrder()).isEqualTo(STEP_ORDER);
-        assertThat(context.getValue().config().get("columns").get(0).asString()).isEqualTo("id");
+        assertThat(context.getValue().configAs(ValidateConfig.class))
+            .isEqualTo(new ValidateConfig(List.of("id"), List.of(), 10));
+    }
+
+    @Test
+    void should_pass_the_default_config_when_the_step_has_none() {
+        givenJobExecution(JobExecutionStatus.PENDING, 0);
+        givenWorkflowExecution(WorkflowExecutionStatus.RUNNING);
+        givenStep(null);
+        givenNoNextJob();
+
+        jobExecutionService.process(message);
+
+        ArgumentCaptor<StepContext> context = ArgumentCaptor.forClass(StepContext.class);
+        verify(handler).execute(context.capture());
+        assertThat(context.getValue().configAs(ValidateConfig.class)).isEqualTo(new ValidateConfig(null, null, null));
+    }
+
+    @Test
+    void should_fail_the_step_without_running_it_when_its_config_cannot_be_read() {
+        givenJobExecution(JobExecutionStatus.PENDING, 0);
+        givenWorkflowExecution(WorkflowExecutionStatus.RUNNING);
+        givenStep("{\"maxRows\":\"ten\"}");
+
+        assertThatThrownBy(() -> jobExecutionService.process(message)).isInstanceOf(StepFailedException.class);
+
+        verify(handler, never()).execute(any());
+        verify(jobExecutionRepository, never()).updateJobExecution(
+            jobExecutionId, new UpdateJobExecution(JobExecutionStatus.RUNNING, null, null)
+        );
     }
 
     @Test
@@ -291,6 +324,7 @@ class JobExecutionServiceTest {
     private WorkflowExecution workflowExecution(WorkflowExecutionStatus status) {
         WorkflowExecution workflowExecution = mock(WorkflowExecution.class, withSettings().strictness(Strictness.LENIENT));
         when(workflowExecution.getId()).thenReturn(workflowExecutionId);
+        when(workflowExecution.getWorkflowId()).thenReturn(workflowId);
         when(workflowExecution.getStatus()).thenReturn(status);
         return workflowExecution;
     }

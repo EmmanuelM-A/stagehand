@@ -25,7 +25,7 @@ class StepHandlerRegistryTest {
             new ValidateStepHandler(settings),
             new TransformStepHandler(settings),
             new GenerateReportStepHandler(settings),
-            new NotifyStepHandler(settings)
+            new NotifyStepHandler(notification -> { })
         );
 
         StepHandlerRegistry registry = new StepHandlerRegistry(handlers);
