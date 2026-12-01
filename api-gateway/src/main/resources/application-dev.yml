@@ -51,8 +51,7 @@ app:
     bulk-update-batch-size: 50
 
   storage:
-    endpoint: http://localhost:9000
-    region: eu-west-1
-    access-key: stagehand
-    secret-key: stagehand123
-    bucket: stagehand-files
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    bucket: ${S3_BUCKET:stagehand-files}
+
+# TODO: Use .env file to set secrets and sensitive information!!!

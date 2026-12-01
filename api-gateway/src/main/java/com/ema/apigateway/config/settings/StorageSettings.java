@@ -9,8 +9,5 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 public record StorageSettings(
     @NotBlank String endpoint,
-    @NotBlank String region,
-    @NotBlank String accessKey,
-    @NotBlank String secretKey,
     @NotBlank String bucket
 ) {}
