@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -200,6 +201,25 @@ public class GlobalExceptionHandler {
             HttpStatus.NOT_FOUND,
             "The requested resource was not found",
             "RESOURCE_NOT_FOUND",
+            null,
+            isDevelopment() ? stackTraceOf(exception) : null
+        );
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleFileContentTooLarge(
+        MaxUploadSizeExceededException exception,
+        HttpServletRequest request
+    ) {
+        log.warn(
+            "The uploaded file exceeds the maximum allowed size for the path {}",
+            request.getRequestURI()
+        );
+
+        return ApiResponse.error(
+            HttpStatus.CONTENT_TOO_LARGE,
+            "The uploaded file exceeds the maximum allowed size",
+            "FILE_SIZE_EXCEEDED",
             null,
             isDevelopment() ? stackTraceOf(exception) : null
         );
