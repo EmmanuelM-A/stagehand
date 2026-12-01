@@ -21,7 +21,6 @@ import java.util.List;
 final class CsvSupport {
     static final int HEADER_ROW = 1;
 
-    // Duplicate and blank header names are allowed through so they can be reported with a readable message.
     private static final CSVFormat READ_FORMAT = CSVFormat.DEFAULT.builder()
         .setHeader()
         .setSkipHeaderRecord(true)
@@ -33,7 +32,6 @@ final class CsvSupport {
 
     private CsvSupport() {}
 
-    // The parser isn't closed by callers, since closing it would close the caller's Reader.
     static CSVParser open(Reader reader, String errorCode) {
         try {
             return READ_FORMAT.parse(reader);
