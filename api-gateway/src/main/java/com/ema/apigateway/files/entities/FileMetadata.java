@@ -1,13 +1,17 @@
 package com.ema.apigateway.files.entities;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(name = "file_metadata")
 public class FileMetadata {
     @Id
@@ -29,5 +33,11 @@ public class FileMetadata {
     @Column(name = "uploaded_at", nullable = false)
     private Instant uploadedAt;
 
-    protected FileMetadata() {}
+    public FileMetadata(UUID userId, String storageKey, String originalFilename, String contentType) {
+        this.userId = userId;
+        this.storageKey = storageKey;
+        this.originalFilename = originalFilename;
+        this.contentType = contentType;
+        this.uploadedAt = Instant.now();
+    }
 }
