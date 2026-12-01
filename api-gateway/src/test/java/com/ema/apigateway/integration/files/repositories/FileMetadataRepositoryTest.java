@@ -1,26 +1,28 @@
 package com.ema.apigateway.integration.files.repositories;
 
+import com.ema.apigateway.files.entities.FileMetadata;
+import com.ema.apigateway.files.repositories.FileMetadataRepository;
 import com.ema.apigateway.support.AbstractPostgresTest;
 import com.ema.apigateway.support.TestUsers;
-import com.ema.apigateway.files.entities.FileMetadata;
-import com.ema.apigateway.files.repositories.interfaces.FileMetadataRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Transactional
+@Tag("integration:db-repo")
 class FileMetadataRepositoryTest extends AbstractPostgresTest {
 
     @Autowired
@@ -29,89 +31,89 @@ class FileMetadataRepositoryTest extends AbstractPostgresTest {
     @PersistenceContext
     private EntityManager entityManager;
 
-    private FileMetadata newFile(UUID userId, String storageKey, String originalFilename, String contentType, Instant uploadedAt) {
-        try {
-            Constructor<FileMetadata> c = FileMetadata.class.getDeclaredConstructor();
-            c.setAccessible(true);
-            FileMetadata f = c.newInstance();
-            setField(f, "userId", userId);
-            setField(f, "storageKey", storageKey);
-            setField(f, "originalFilename", originalFilename);
-            setField(f, "contentType", contentType);
-            setField(f, "uploadedAt", uploadedAt);
-            return f;
-        } catch (Exception ex) {
-            throw new RuntimeException(ex);
-        }
+    // ////////////////////////////////////// HELPER METHODS //////////////////////////////////////
+
+    private FileMetadata persistFile(UUID userId, String originalFilename, Instant uploadedAt) {
+        FileMetadata file = new FileMetadata(
+            userId, "uploads/" + userId + "/" + UUID.randomUUID() + ".csv", originalFilename, "text/csv"
+        );
+        ReflectionTestUtils.setField(file, "uploadedAt", uploadedAt);
+        entityManager.persist(file);
+        entityManager.flush();
+        return file;
     }
 
-    private void setField(Object target, String fieldName, Object value) throws Exception {
-        Field fld = target.getClass().getDeclaredField(fieldName);
-        fld.setAccessible(true);
-        fld.set(target, value);
-    }
+    // ////////////////////////////////////////// create //////////////////////////////////////////
 
     @Test
-    void create_file_should_persist_and_assign_id() {
-        FileMetadata f = newFile(TestUsers.persistUser(entityManager), "key1", "orig.txt", "text/plain", Instant.now());
-        FileMetadata saved = fileMetadataRepository.save(f);
-        assertThat(saved.getId()).isNotNull();
-        Optional<FileMetadata> found = fileMetadataRepository.findById(saved.getId());
+    void create_should_persist_and_assign_id() {
+        UUID userId = TestUsers.persistUser(entityManager);
+        FileMetadata file = new FileMetadata(userId, "uploads/key.csv", "data.csv", "text/csv");
+
+        FileMetadata result = fileMetadataRepository.create(file);
+
+        assertThat(result.getId()).isNotNull();
+        assertThat(result.getUserId()).isEqualTo(userId);
+        assertThat(result.getStorageKey()).isEqualTo("uploads/key.csv");
+        assertThat(result.getUploadedAt()).isNotNull();
+    }
+
+    // ////////////////////////////////////// findFileById //////////////////////////////////////
+
+    @Test
+    void find_file_by_id_should_return_file() {
+        FileMetadata file = persistFile(TestUsers.persistUser(entityManager), "data.csv", Instant.now());
+        entityManager.clear();
+
+        Optional<FileMetadata> found = fileMetadataRepository.findFileById(file.getId());
+
         assertThat(found).isPresent();
-        assertThat(found.get().getOriginalFilename()).isEqualTo("orig.txt");
+        assertThat(found.get().getOriginalFilename()).isEqualTo("data.csv");
+        assertThat(found.get().getStorageKey()).isEqualTo(file.getStorageKey());
     }
 
     @Test
-    void get_file_by_id_should_return_file() {
-        FileMetadata f = newFile(TestUsers.persistUser(entityManager), "key2", "file.png", "image/png", Instant.now());
-        FileMetadata saved = fileMetadataRepository.save(f);
-        Optional<FileMetadata> found = fileMetadataRepository.findById(saved.getId());
-        assertThat(found).isPresent();
-        assertThat(found.get().getStorageKey()).isEqualTo("key2");
+    void find_file_by_id_should_return_empty_for_non_existing_id() {
+        assertThat(fileMetadataRepository.findFileById(UUID.randomUUID())).isEmpty();
+    }
+
+    // //////////////////////////////////// listFilesForUser ////////////////////////////////////
+
+    @Test
+    void list_files_for_user_should_return_only_that_users_files_newest_first() {
+        UUID userA = TestUsers.persistUser(entityManager);
+        UUID userB = TestUsers.persistUser(entityManager);
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+
+        persistFile(userA, "oldest.csv", now.minus(2, ChronoUnit.HOURS));
+        persistFile(userA, "newest.csv", now);
+        persistFile(userA, "middle.csv", now.minus(1, ChronoUnit.HOURS));
+        persistFile(userB, "other.csv", now);
+        entityManager.clear();
+
+        Page<FileMetadata> page = fileMetadataRepository.listFilesForUser(userA, PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(3);
+        assertThat(page.getContent())
+            .extracting(FileMetadata::getOriginalFilename)
+            .containsExactly("newest.csv", "middle.csv", "oldest.csv");
     }
 
     @Test
-    void update_file_should_change_original_filename() {
-        FileMetadata f = newFile(TestUsers.persistUser(entityManager), "key3", "old.mp4", "video/mp4", Instant.now());
-        FileMetadata saved = fileMetadataRepository.save(f);
+    void list_files_for_user_should_return_the_requested_page() {
+        UUID userId = TestUsers.persistUser(entityManager);
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 
-        try {
-            Field fld = saved.getClass().getDeclaredField("originalFilename");
-            fld.setAccessible(true);
-            fld.set(saved, "new.mp4");
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        for (int i = 0; i < 3; i++) {
+            persistFile(userId, "file-" + i + ".csv", now.minus(i, ChronoUnit.MINUTES));
         }
+        entityManager.clear();
 
-        fileMetadataRepository.saveAndFlush(saved);
-        FileMetadata updated = fileMetadataRepository.findById(saved.getId()).orElseThrow();
-        assertThat(updated.getOriginalFilename()).isEqualTo("new.mp4");
-    }
+        Page<FileMetadata> page = fileMetadataRepository.listFilesForUser(userId, PageRequest.of(1, 2));
 
-    @Test
-    void delete_file_should_remove() {
-        FileMetadata f = newFile(TestUsers.persistUser(entityManager), "key4", "del.txt", "text/plain", Instant.now());
-        FileMetadata saved = fileMetadataRepository.save(f);
-        UUID id = saved.getId();
-
-        fileMetadataRepository.deleteById(id);
-        assertThat(fileMetadataRepository.findById(id)).isEmpty();
-    }
-
-    @Test
-    void create_file_with_null_user_id_should_throw_data_integrity_violation() {
-        FileMetadata f = newFile(null, "key5", "a.txt", "text/plain", Instant.now());
-        assertThrows(DataIntegrityViolationException.class, () -> fileMetadataRepository.saveAndFlush(f));
-    }
-
-    @Test
-    void find_by_id_should_return_empty_for_non_existing_ids() {
-        assertThat(fileMetadataRepository.findById(UUID.randomUUID())).isEmpty();
-    }
-
-    @Test
-    void create_file_with_null_storage_key_should_throw_data_integrity_violation() {
-        FileMetadata f = newFile(TestUsers.persistUser(entityManager), null, "a.txt", "text/plain", Instant.now());
-        assertThrows(DataIntegrityViolationException.class, () -> fileMetadataRepository.saveAndFlush(f));
+        assertThat(page.getTotalElements()).isEqualTo(3);
+        assertThat(page.getContent())
+            .extracting(FileMetadata::getOriginalFilename)
+            .containsExactly("file-2.csv");
     }
 }
