@@ -11,7 +11,9 @@ public record ViewableWorkflowExecution(
     UUID workflowId,
     WorkflowExecutionStatus status,
     Instant startedAt,
-    Instant finishedAt
+    Instant finishedAt,
+    UUID inputFileId,
+    UUID reportFileId
 ) {
     public static ViewableWorkflowExecution toViewable(WorkflowExecution workflowExecution) {
         return new ViewableWorkflowExecution(
@@ -19,7 +21,9 @@ public record ViewableWorkflowExecution(
             workflowExecution.getWorkflowId(),
             workflowExecution.getStatus(),
             workflowExecution.getStartedAt(),
-            workflowExecution.getFinishedAt()
+            workflowExecution.getFinishedAt(),
+            workflowExecution.getInputFileId(),
+            workflowExecution.getReportFileId()
         );
     }
 }

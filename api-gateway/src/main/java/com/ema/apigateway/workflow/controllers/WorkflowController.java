@@ -1,6 +1,7 @@
 package com.ema.apigateway.workflow.controllers;
 
 import com.ema.apigateway.auth.domain.AuthenticatedUser;
+import com.ema.apigateway.execution.dto.StartExecution;
 import com.ema.apigateway.execution.dto.ViewableWorkflowExecution;
 import com.ema.apigateway.execution.services.ExecutionService;
 import com.ema.apigateway.responses.ApiResponse;
@@ -151,10 +152,11 @@ public class WorkflowController {
     @PostMapping("/{workflowId}/executions")
     public ResponseEntity<SuccessResponse<ViewableWorkflowExecution>> startExecution(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
-        @PathVariable UUID workflowId
+        @PathVariable UUID workflowId,
+        @RequestBody(required = false) StartExecution body
     ) {
         ViewableWorkflowExecution execution = executionService.startExecution(
-            workflowId, authenticatedUser.userId()
+            workflowId, authenticatedUser.userId(), body == null ? null : body.fileId()
         );
 
         return ApiResponse.success(

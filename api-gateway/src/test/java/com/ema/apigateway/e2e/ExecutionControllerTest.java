@@ -404,7 +404,7 @@ class ExecutionControllerTest extends AbstractPostgresTest {
     }
 
     private UUID createWorkflow(Session session, int stepCount) throws Exception {
-        String steps = Stream.generate(() -> "{\"stepType\":\"VALIDATE\",\"config\":\"{}\"}")
+        String steps = Stream.generate(() -> "{\"stepType\":\"NOTIFY\",\"config\":\"{}\"}")
             .limit(stepCount)
             .collect(Collectors.joining(","));
 

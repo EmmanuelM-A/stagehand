@@ -76,7 +76,7 @@ class JobPublishingTest extends AbstractPostgresTest {
             Workflow workflow = new Workflow(user.getId(), "Workflow");
             entityManager.persist(workflow);
             for (int i = 1; i <= 2; i++) {
-                entityManager.persist(new WorkflowStep(workflow.getId(), i, StepType.VALIDATE, "{}"));
+                entityManager.persist(new WorkflowStep(workflow.getId(), i, StepType.NOTIFY, "{}"));
             }
             userId = user.getId();
             workflowId = workflow.getId();
@@ -104,7 +104,7 @@ class JobPublishingTest extends AbstractPostgresTest {
             return null;
         }).when(rabbitTemplate).convertAndSend(eq(JobQueues.JOB_EXCHANGE), eq(JobQueues.JOB_ROUTING_KEY), any(Object.class));
 
-        UUID runId = executionService.startExecution(workflowId, userId).id();
+        UUID runId = executionService.startExecution(workflowId, userId, null).id();
 
         ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
         verify(rabbitTemplate).convertAndSend(eq(JobQueues.JOB_EXCHANGE), eq(JobQueues.JOB_ROUTING_KEY), sent.capture());
@@ -117,7 +117,7 @@ class JobPublishingTest extends AbstractPostgresTest {
     @Test
     void should_not_publish_while_the_transaction_is_open_or_after_it_rolls_back() {
         transactionTemplate.executeWithoutResult(status -> {
-            executionService.startExecution(workflowId, userId);
+            executionService.startExecution(workflowId, userId, null);
 
             verifyNoInteractions(rabbitTemplate);
             status.setRollbackOnly();

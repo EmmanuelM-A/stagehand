@@ -39,7 +39,7 @@ class WorkflowExecutionRepositoryTest extends AbstractPostgresTest {
 
     @Test
     void create_should_persist_a_pending_execution_with_an_id_and_start_time() {
-        WorkflowExecution created = workflowExecutionRepository.create(new WorkflowExecution(persistWorkflow().getId()));
+        WorkflowExecution created = workflowExecutionRepository.create(new WorkflowExecution(persistWorkflow().getId(), null));
 
         entityManager.clear();
         WorkflowExecution found = workflowExecutionRepository.findWorkflowExecutionById(created.getId()).orElseThrow();
@@ -50,7 +50,7 @@ class WorkflowExecutionRepositoryTest extends AbstractPostgresTest {
 
     @Test
     void create_should_throw_database_exception_when_the_workflow_id_is_missing() {
-        assertThrows(DatabaseException.class, () -> workflowExecutionRepository.create(new WorkflowExecution(null)));
+        assertThrows(DatabaseException.class, () -> workflowExecutionRepository.create(new WorkflowExecution(null, null)));
     }
 
     @Test
@@ -139,7 +139,7 @@ class WorkflowExecutionRepositoryTest extends AbstractPostgresTest {
      * directly to make the newest-first ordering deterministic.
      */
     private WorkflowExecution persistExecution(UUID workflowId, WorkflowExecutionStatus status, Instant startedAt) {
-        WorkflowExecution execution = new WorkflowExecution(workflowId);
+        WorkflowExecution execution = new WorkflowExecution(workflowId, null);
         execution.setStatus(status);
         setField(execution, "startedAt", startedAt);
         entityManager.persist(execution);

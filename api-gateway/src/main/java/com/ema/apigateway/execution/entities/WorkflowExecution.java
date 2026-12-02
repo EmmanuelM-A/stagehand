@@ -27,6 +27,12 @@ public class WorkflowExecution {
     @Setter
     private WorkflowExecutionStatus status;
 
+    @Column(name = "input_file_id")
+    private UUID inputFileId;
+
+    @Column(name = "report_file_id")
+    private UUID reportFileId;
+
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
 
@@ -35,9 +41,11 @@ public class WorkflowExecution {
     private Instant finishedAt;
 
     public WorkflowExecution(
-        UUID workflowId
+        UUID workflowId,
+        UUID inputFileId
     ) {
         this.workflowId = workflowId;
+        this.inputFileId = inputFileId;
         this.status = WorkflowExecutionStatus.PENDING;
         this.startedAt = Instant.now();
         this.finishedAt = null;

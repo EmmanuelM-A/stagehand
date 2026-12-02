@@ -156,7 +156,7 @@ class JobExecutionRepositoryTest extends AbstractPostgresTest {
     }
 
     private WorkflowExecution persistRun() {
-        WorkflowExecution run = new WorkflowExecution(persistWorkflow().getId());
+        WorkflowExecution run = new WorkflowExecution(persistWorkflow().getId(), null);
         entityManager.persist(run);
         entityManager.flush();
         return run;

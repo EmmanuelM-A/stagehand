@@ -1,6 +1,7 @@
 package com.ema.apigateway.execution.services;
 
 import com.ema.apigateway.auth.repositories.UserRepository;
+import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
@@ -11,11 +12,13 @@ import com.ema.apigateway.execution.entities.WorkflowExecution;
 import com.ema.apigateway.execution.messaging.JobReadyEvent;
 import com.ema.apigateway.execution.repositories.JobExecutionRepository;
 import com.ema.apigateway.execution.repositories.WorkflowExecutionRepository;
+import com.ema.apigateway.files.services.FileService;
 import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.apigateway.workflow.repositories.WorkflowRepository;
 import com.ema.apigateway.workflow.repositories.WorkflowStepRepository;
 import com.ema.shared.execution.JobExecutionStatus;
+import com.ema.shared.execution.StepType;
 import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
 import jakarta.validation.constraints.NotNull;
@@ -26,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -37,6 +41,11 @@ public class ExecutionService {
         WorkflowExecutionStatus.PENDING,
         WorkflowExecutionStatus.RUNNING
     );
+    private static final Set<StepType> FILE_STEP_TYPES = EnumSet.of(
+        StepType.VALIDATE,
+        StepType.TRANSFORM,
+        StepType.GENERATE_REPORT
+    );
 
     private final UserRepository userRepository;
     private final WorkflowRepository workflowRepository;
@@ -44,6 +53,7 @@ public class ExecutionService {
     private final WorkflowExecutionRepository workflowExecutionRepository;
     private final JobExecutionRepository jobExecutionRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final FileService fileService;
 
     public ExecutionService(
         UserRepository userRepository,
@@ -51,7 +61,8 @@ public class ExecutionService {
         WorkflowStepRepository workflowStepRepository,
         WorkflowExecutionRepository workflowExecutionRepository,
         JobExecutionRepository jobExecutionRepository,
-        ApplicationEventPublisher eventPublisher
+        ApplicationEventPublisher eventPublisher,
+        FileService fileService
     ) {
         this.userRepository = userRepository;
         this.workflowRepository = workflowRepository;
@@ -59,10 +70,11 @@ public class ExecutionService {
         this.workflowExecutionRepository = workflowExecutionRepository;
         this.jobExecutionRepository = jobExecutionRepository;
         this.eventPublisher = eventPublisher;
+        this.fileService = fileService;
     }
 
     @Transactional
-    public ViewableWorkflowExecution startExecution(@NotNull UUID workflowId, @NotNull UUID userId) {
+    public ViewableWorkflowExecution startExecution(@NotNull UUID workflowId, @NotNull UUID userId, UUID fileId) {
         findOrThrowUser(userId);
 
         findOwnedWorkflowOrThrow(workflowId, userId);
@@ -76,7 +88,20 @@ public class ExecutionService {
             );
         }
 
-        WorkflowExecution workflowExecution = new WorkflowExecution(workflowId);
+        boolean needsInputFile = steps.stream().anyMatch(step -> FILE_STEP_TYPES.contains(step.getStepType()));
+
+        if (needsInputFile && fileId == null) {
+            throw new BadRequestException(
+                "The workflow has steps that read a file, so a file ID must be provided",
+                "INPUT_FILE_REQUIRED"
+            );
+        }
+
+        if (fileId != null) {
+            fileService.getFile(userId, fileId);
+        }
+
+        WorkflowExecution workflowExecution = new WorkflowExecution(workflowId, fileId);
         workflowExecution.setStatus(WorkflowExecutionStatus.RUNNING);
 
         WorkflowExecution created = workflowExecutionRepository.create(workflowExecution);

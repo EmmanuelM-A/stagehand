@@ -55,7 +55,7 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         User user = persistUser();
         Workflow workflow = persistWorkflowWithSteps(user.getId(), 3);
 
-        ViewableWorkflowExecution result = executionService.startExecution(workflow.getId(), user.getId());
+        ViewableWorkflowExecution result = executionService.startExecution(workflow.getId(), user.getId(), null);
 
         entityManager.clear();
         assertThat(result.status()).isEqualTo(WorkflowExecutionStatus.RUNNING);
@@ -69,7 +69,7 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         User user = persistUser();
         Workflow workflow = persistWorkflowWithSteps(user.getId(), 3);
 
-        ViewableWorkflowExecution result = executionService.startExecution(workflow.getId(), user.getId());
+        ViewableWorkflowExecution result = executionService.startExecution(workflow.getId(), user.getId(), null);
 
         JobExecution firstJob = jobsInStepOrder(result.id()).get(0);
         assertThat(publishedMessages()).containsExactly(
@@ -82,7 +82,7 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         User user = persistUser();
         Workflow workflow = persistWorkflowWithSteps(user.getId(), 0);
 
-        assertThrows(ConflictException.class, () -> executionService.startExecution(workflow.getId(), user.getId()));
+        assertThrows(ConflictException.class, () -> executionService.startExecution(workflow.getId(), user.getId(), null));
 
         assertThat(countRuns(workflow.getId())).isZero();
         assertThat(publishedMessages()).isEmpty();
@@ -94,7 +94,7 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         User other = persistUser();
         Workflow workflow = persistWorkflowWithSteps(owner.getId(), 2);
 
-        assertThrows(ForbiddenException.class, () -> executionService.startExecution(workflow.getId(), other.getId()));
+        assertThrows(ForbiddenException.class, () -> executionService.startExecution(workflow.getId(), other.getId(), null));
 
         assertThat(countRuns(workflow.getId())).isZero();
         assertThat(publishedMessages()).isEmpty();
@@ -104,18 +104,18 @@ class ExecutionServiceTest extends AbstractPostgresTest {
     void start_execution_should_reject_an_unknown_workflow() {
         User user = persistUser();
 
-        assertThrows(NotFoundException.class, () -> executionService.startExecution(UUID.randomUUID(), user.getId()));
+        assertThrows(NotFoundException.class, () -> executionService.startExecution(UUID.randomUUID(), user.getId(), null));
     }
 
     @Test
     void list_executions_should_return_every_run_newest_first() throws InterruptedException {
         User user = persistUser();
         Workflow workflow = persistWorkflowWithSteps(user.getId(), 1);
-        UUID first = executionService.startExecution(workflow.getId(), user.getId()).id();
+        UUID first = executionService.startExecution(workflow.getId(), user.getId(), null).id();
         Thread.sleep(10);
-        UUID second = executionService.startExecution(workflow.getId(), user.getId()).id();
+        UUID second = executionService.startExecution(workflow.getId(), user.getId(), null).id();
         Thread.sleep(10);
-        UUID third = executionService.startExecution(workflow.getId(), user.getId()).id();
+        UUID third = executionService.startExecution(workflow.getId(), user.getId(), null).id();
 
         Page<ViewableWorkflowExecution> page = executionService.listExecutions(
             workflow.getId(), user.getId(), PageRequest.of(0, 10)
@@ -140,7 +140,7 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         User owner = persistUser();
         Workflow workflow = persistWorkflowWithSteps(owner.getId(), 1);
 
-        assertThrows(NotFoundException.class, () -> executionService.startExecution(workflow.getId(), UUID.randomUUID()));
+        assertThrows(NotFoundException.class, () -> executionService.startExecution(workflow.getId(), UUID.randomUUID(), null));
 
         assertThat(countRuns(workflow.getId())).isZero();
         assertThat(publishedMessages()).isEmpty();
@@ -336,7 +336,7 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         entityManager.persist(workflow);
 
         for (int i = 1; i <= numSteps; i++) {
-            entityManager.persist(new WorkflowStep(workflow.getId(), i, StepType.VALIDATE, "{}"));
+            entityManager.persist(new WorkflowStep(workflow.getId(), i, StepType.NOTIFY, "{}"));
         }
         entityManager.flush();
 
@@ -344,7 +344,7 @@ class ExecutionServiceTest extends AbstractPostgresTest {
     }
 
     private WorkflowExecution persistRun(UUID workflowId, WorkflowExecutionStatus status) {
-        WorkflowExecution run = new WorkflowExecution(workflowId);
+        WorkflowExecution run = new WorkflowExecution(workflowId, null);
         run.setStatus(status);
         entityManager.persist(run);
         entityManager.flush();
