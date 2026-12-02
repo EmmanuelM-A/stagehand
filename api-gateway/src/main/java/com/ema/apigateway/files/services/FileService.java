@@ -10,7 +10,7 @@ import com.ema.apigateway.exceptions.NotFoundException;
 import com.ema.apigateway.files.dto.ViewableFile;
 import com.ema.apigateway.files.entities.FileMetadata;
 import com.ema.apigateway.files.repositories.FileMetadataRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
