@@ -8,7 +8,6 @@ import com.ema.apigateway.auth.dto.*;
 import com.ema.apigateway.auth.services.AuthService;
 import com.ema.apigateway.auth.services.CookieService;
 import com.ema.apigateway.config.settings.AuthSettings;
-import com.ema.apigateway.config.settings.ServerSettings;
 import com.ema.apigateway.exceptions.UnauthorizedException;
 import com.ema.apigateway.responses.ApiResponse;
 import com.ema.apigateway.responses.SuccessResponse;
@@ -31,7 +30,6 @@ public class AuthController {
     private final AuthService authService;
     private final CookieService cookieService;
     private final AuthSettings authSettings;
-    private final ServerSettings serverSettings;
 
     @PostMapping("/register")
     public ResponseEntity<SuccessResponse<ViewableUser>> register(
@@ -54,7 +52,7 @@ public class AuthController {
         ResultOfLogin result = authService.login(body);
 
         cookieService.setCookie(
-            serverSettings.refreshCookieName(),
+            authSettings.refreshCookieName(),
             result.refreshToken(),
             response,
             refreshCookieConfig()
@@ -74,7 +72,7 @@ public class AuthController {
         HttpServletResponse response
     ) {
         Optional<String> refreshToken = cookieService.readCookie(
-            serverSettings.refreshCookieName(),
+            authSettings.refreshCookieName(),
             request
         );
 
@@ -85,7 +83,7 @@ public class AuthController {
         try {
             authService.logout(authenticatedUser.userId(), refreshToken.get());
         } finally {
-            cookieService.clearCookie(serverSettings.refreshCookieName(), response, refreshCookieConfig());
+            cookieService.clearCookie(authSettings.refreshCookieName(), response, refreshCookieConfig());
         }
 
         return ApiResponse.success(
@@ -100,7 +98,7 @@ public class AuthController {
         HttpServletResponse response
     ) {
         Optional<String> refreshToken = cookieService.readCookie(
-            serverSettings.refreshCookieName(),
+            authSettings.refreshCookieName(),
             request
         );
 
@@ -111,7 +109,7 @@ public class AuthController {
         RefreshedTokens refreshedTokens = authService.refreshAccessToken(refreshToken.get());
 
         cookieService.setCookie(
-            serverSettings.refreshCookieName(),
+            authSettings.refreshCookieName(),
             refreshedTokens.refreshToken(),
             response,
             refreshCookieConfig()

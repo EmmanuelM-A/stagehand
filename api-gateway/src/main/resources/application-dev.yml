@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/stagehand
-    username: stagehand
-    password: stagehand
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/stagehand}
+    username: ${DB_USERNAME:stagehand}
+    password: ${DB_PASSWORD:stagehand}
   jpa:
     properties:
       Jakarta:
@@ -15,21 +15,21 @@ spring:
       ddl-auto: validate
     open-in-view: false
   rabbitmq:
-    host: localhost
-    port: 5672
-    username: stagehand
-    password: stagehand
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:stagehand}
+    password: ${RABBITMQ_PASSWORD:stagehand}
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   flyway:
     enabled: true
     locations: classpath:db/migration
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 10MB
+      max-file-size: ${MAX_FILE_SIZE:10MB}
+      max-request-size: ${MAX_REQUEST_SIZE:10MB}
 
 logging:
   level:
@@ -37,27 +37,23 @@ logging:
 
 app:
   core:
-    env: development
-
-  server:
-    refresh-cookie-name: stagehand_refresh_token
+    env: ${ENV:development}
 
   auth:
-    cookie-path: /api/v1/auth
-    same-site-policy: Strict
-    access-token-secret: PbvgT/Vn6fEF642Bk4Ol/+dEo64icNhHTh5SEdicrl0=
-    refresh-token-secret: FXJ8T/4rGFbuBSr+PoV81W1Bv9233KqrdX8Fgt3GxgQ=
-    access-token-expiry-mins: 15
-    refresh-token-expiry-days: 7
+    cookie-path: ${COOKIE_PATH:/api/v1/auth}
+    refresh-cookie-name: ${REFRESH_TOKEN_NAME}
+    same-site-policy: ${SAME_SITE_POLICY:Strict}
+    access-token-secret: ${ACCESS_TOKEN_SECRET}
+    refresh-token-secret: ${REFRESH_TOKEN_SECRET}
+    access-token-expiry-mins: ${ACCESS_TOKEN_EXPIRY_MINS:15}
+    refresh-token-expiry-days: ${REFRESH_TOKEN_EXPIRY_DAYS:7}
 
   repository:
-    bulk-insertion-batch-size: 50
-    bulk-update-batch-size: 50
+    bulk-insertion-batch-size: ${BULK_INSERTION_BATCH_SIZE:50}
+    bulk-update-batch-size: ${BULK_UPDATE_BATCH_SIZE:50}
 
   storage:
-    endpoint: ${S3_ENDPOINT:http://localhost:9000}
-    region: ${AWS_REGION:us-east-1}
-    bucket: ${S3_BUCKET:stagehand-files}
-    download-url-expiry-mins: 10
-
-# TODO: Use .env file to set secrets and sensitive information!!!
+    endpoint: ${S3_ENDPOINT}
+    region: ${AWS_REGION}
+    bucket: ${S3_BUCKET}
+    download-url-expiry-mins: ${S3_DOWNLOAD_URL_EXPIRY_MINS:15}
