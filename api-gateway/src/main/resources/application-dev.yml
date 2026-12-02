@@ -56,6 +56,7 @@ app:
 
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    region: ${AWS_REGION:us-east-1}
     bucket: ${S3_BUCKET:stagehand-files}
 
 # TODO: Use .env file to set secrets and sensitive information!!!
