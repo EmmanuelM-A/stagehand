@@ -45,7 +45,7 @@ class JobConsumerTest {
 
     @BeforeEach
     void setUp() {
-        WorkerSettings settings = new WorkerSettings(Duration.ofSeconds(30), Duration.ZERO);
+        WorkerSettings settings = new WorkerSettings(Duration.ofSeconds(30));
         jobConsumer = new JobConsumer(jobExecutionService, lockService, settings);
     }
 

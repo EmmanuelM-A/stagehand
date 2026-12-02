@@ -25,7 +25,6 @@ app:
 
   worker:
     lock-ttl: 30s
-    simulated-work-duration: 0s
 
   server:
     refresh-cookie-name: stagehand_refresh_token

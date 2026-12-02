@@ -30,4 +30,3 @@ app:
 
   worker:
     lock-ttl: 10s
-    simulated-work-duration: 1s

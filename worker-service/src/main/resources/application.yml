@@ -20,4 +20,3 @@ spring:
 app:
   worker:
     lock-ttl: 30s
-    simulated-work-duration: 10s

@@ -6,7 +6,6 @@ import java.time.Duration;
 
 @ConfigurationProperties(prefix = "app.worker")
 public record WorkerSettings(
-    Duration lockTtl,
-    Duration simulatedWorkDuration
+    Duration lockTtl
 ) {
 }
