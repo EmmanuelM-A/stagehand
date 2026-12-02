@@ -23,6 +23,11 @@ spring:
           max-interval: 2000ms
 
 app:
+  storage:
+    endpoint: http://localhost:9000
+    region: us-east-1
+    bucket: stagehand-files-test
+
   worker:
     lock-ttl: 10s
     simulated-work-duration: 1s
