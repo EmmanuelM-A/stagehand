@@ -38,7 +38,7 @@ public class FileMetadataRepositoryImpl implements FileMetadataRepositoryCustom 
             Object id = entityManager.createNativeQuery(
                 "INSERT INTO file_metadata (user_id, storage_key, original_filename, content_type) " +
                     "VALUES (:userId, :storageKey, :originalFileName, :contentType) " +
-                    "ON CONFLICT (storage_key) DO UPDATE SET uploaded_at = now()" +
+                    "ON CONFLICT (storage_key) DO UPDATE SET uploaded_at = now() " +
                     "RETURNING id")
                 .setParameter("userId", userId)
                 .setParameter("storageKey", storageKey)

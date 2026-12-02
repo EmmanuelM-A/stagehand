@@ -45,6 +45,6 @@ class NotifyStepHandlerTest {
     }
 
     private StepContext context(NotifyConfig config) {
-        return new StepContext(UUID.randomUUID(), executionId, workflowId, UUID.randomUUID(), StepType.NOTIFY, 1, config);
+        return new StepContext(UUID.randomUUID(), executionId, workflowId, UUID.randomUUID(), StepType.NOTIFY, 1, config, null);
     }
 }
