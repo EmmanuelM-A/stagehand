@@ -1,5 +1,6 @@
 package com.ema.apigateway.integration.files.services;
 
+import com.ema.apigateway.config.settings.StorageSettings;
 import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.apigateway.exceptions.ForbiddenException;
@@ -54,6 +55,9 @@ class FileServiceTest extends AbstractStorageTest {
 
     @Autowired
     private S3Client s3Client;
+
+    @Autowired
+    private StorageSettings storageSettings;
 
     @MockitoSpyBean
     private FileMetadataRepository fileMetadataRepository;
@@ -209,7 +213,7 @@ class FileServiceTest extends AbstractStorageTest {
 
         DownloadedFile download = fileService.getDownloadUrl(userId, uploaded.id());
 
-        assertThat(download.expiresAt()).isBetween(Instant.now(), Instant.now().plus(Duration.ofMinutes(11)));
+        assertThat(download.expiresAt()).isBetween(Instant.now(), Instant.now().plus(Duration.ofMinutes(storageSettings.downloadUrlExpiryMins() + 1)));
 
         HttpResponse<String> response = fetch(download.url());
         assertThat(response.statusCode()).isEqualTo(200);

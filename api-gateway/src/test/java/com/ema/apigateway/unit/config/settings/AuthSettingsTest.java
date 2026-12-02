@@ -28,7 +28,7 @@ class AuthSettingsTest {
     @Test
     void should_pass_validation_when_secrets_are_at_least_32_characters() {
         AuthSettings settings = new AuthSettings(
-                "/", "Lax",
+                "/", "stagehand_refresh_token", "Lax",
                 "01234567890123456789012345678901",
                 "abcdefghijklmnopqrstuvwxyz123456",
                 15, 7
@@ -42,7 +42,7 @@ class AuthSettingsTest {
     @Test
     void should_fail_validation_when_access_token_secret_is_too_short() {
         AuthSettings settings = new AuthSettings(
-                "/", "Lax",
+                "/", "stagehand_refresh_token", "Lax",
                 "short_key",
                 "abcdefghijklmnopqrstuvwxyz123456",
                 15, 7
@@ -57,7 +57,7 @@ class AuthSettingsTest {
     @Test
     void should_fail_validation_when_refresh_token_secret_is_too_short() {
         AuthSettings settings = new AuthSettings(
-                "/", "Lax",
+                "/", "stagehand_refresh_token", "Lax",
                 "01234567890123456789012345678901",
                 "short_key",
                 15, 7

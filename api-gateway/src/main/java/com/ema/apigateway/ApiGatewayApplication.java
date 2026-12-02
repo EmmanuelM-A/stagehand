@@ -9,7 +9,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 @EnableConfigurationProperties({
     ApplicationSettings.class,
     AuthSettings.class,
-    ServerSettings.class,
     RepositorySettings.class,
     StorageSettings.class
 })
