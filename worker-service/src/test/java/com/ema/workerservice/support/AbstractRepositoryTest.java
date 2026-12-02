@@ -1,5 +1,6 @@
 package com.ema.workerservice.support;
 
+import com.ema.workerservice.config.settings.StorageSettings;
 import com.ema.workerservice.execution.repositories.JobExecutionRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
+import software.amazon.awssdk.services.s3.S3Client;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,12 @@ public abstract class AbstractRepositoryTest extends AbstractPostgresTest {
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
+    private S3Client s3Client;
+
+    @Autowired
+    private StorageSettings storageSettings;
+
+    @Autowired
     protected JobExecutionRepository jobExecutionRepository;
 
     @PersistenceContext
@@ -40,6 +48,6 @@ public abstract class AbstractRepositoryTest extends AbstractPostgresTest {
 
     @BeforeEach
     void setUpFixtures() {
-        fixtures = new ExecutionFixtures(jdbcTemplate, jobExecutionRepository);
+        fixtures = new ExecutionFixtures(jdbcTemplate, jobExecutionRepository, s3Client, storageSettings);
     }
 }

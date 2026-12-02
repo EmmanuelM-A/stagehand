@@ -5,6 +5,7 @@ import com.ema.shared.execution.StepType;
 import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
+import com.ema.workerservice.config.settings.StorageSettings;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.steps.handlers.NotifyStepHandler;
 import com.ema.workerservice.steps.notify.Notification;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
+import software.amazon.awssdk.services.s3.S3Client;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -28,6 +30,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 
 class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
@@ -43,6 +47,12 @@ class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private S3Client s3Client;
+
+    @Autowired
+    private StorageSettings storageSettings;
+
     private ExecutionFixtures fixtures;
 
     @BeforeEach
@@ -50,8 +60,12 @@ class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
         amqpAdmin.purgeQueue(JobQueues.JOB_QUEUE, false);
         amqpAdmin.purgeQueue(JobQueues.DEAD_LETTER_QUEUE, false);
         redisTemplate.delete(redisTemplate.keys("job-lock:*"));
-        fixtures = new ExecutionFixtures(jdbcTemplate, jobExecutionRepository);
+        fixtures = new ExecutionFixtures(jdbcTemplate, jobExecutionRepository, s3Client, storageSettings);
         fixtures.deleteAll();
+
+        // These tests cover the engine, not the CSV work, so the data steps run without input files.
+        doNothing().when(validateStepHandler).execute(any());
+        doNothing().when(transformStepHandler).execute(any());
     }
 
     @Test
@@ -76,6 +90,11 @@ class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
     void should_not_run_further_steps_once_the_run_is_cancelled() {
         List<JobExecution> jobs = fixtures.givenRun(StepType.VALIDATE, StepType.TRANSFORM, StepType.NOTIFY);
         UUID runId = jobs.get(0).getExecutionId();
+        // Keeps the first step RUNNING long enough to cancel the run partway through.
+        doAnswer(invocation -> {
+            Thread.sleep(1000);
+            return null;
+        }).when(validateStepHandler).execute(any());
 
         publish(jobs.get(0));
         awaitJobStatus(jobs.get(0), JobExecutionStatus.RUNNING);
@@ -116,7 +135,7 @@ class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
         awaitRunStatus(runId, WorkflowExecutionStatus.FAILED, Duration.ofSeconds(30));
         Instant firstStepUpdatedAt = fixtures.reload(jobs.get(0)).getUpdatedAt();
 
-        Mockito.reset(transformStepHandler);
+        doNothing().when(transformStepHandler).execute(any());
         fixtures.resetForRetry(jobs.get(1));
         publish(jobs.get(1));
 

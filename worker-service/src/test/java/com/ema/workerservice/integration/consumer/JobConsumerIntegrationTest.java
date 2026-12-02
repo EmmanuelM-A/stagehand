@@ -5,6 +5,7 @@ import com.ema.shared.execution.StepType;
 import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
+import com.ema.workerservice.config.settings.StorageSettings;
 import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
+import software.amazon.awssdk.services.s3.S3Client;
 
 import java.time.Duration;
 import java.util.List;
@@ -28,6 +30,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
@@ -53,6 +56,12 @@ class JobConsumerIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private S3Client s3Client;
+
+    @Autowired
+    private StorageSettings storageSettings;
+
     private ExecutionFixtures fixtures;
 
     @BeforeEach
@@ -60,8 +69,12 @@ class JobConsumerIntegrationTest extends AbstractIntegrationTest {
         amqpAdmin.purgeQueue(JobQueues.JOB_QUEUE, false);
         amqpAdmin.purgeQueue(JobQueues.DEAD_LETTER_QUEUE, false);
         redisTemplate.delete(redisTemplate.keys("job-lock:*"));
-        fixtures = new ExecutionFixtures(jdbcTemplate, jobExecutionRepository);
+        fixtures = new ExecutionFixtures(jdbcTemplate, jobExecutionRepository, s3Client, storageSettings);
         fixtures.deleteAll();
+
+        // These tests cover the consumer, not the CSV work, so the data steps run without input files.
+        doNothing().when(validateStepHandler).execute(any());
+        doNothing().when(transformStepHandler).execute(any());
     }
 
     @Test

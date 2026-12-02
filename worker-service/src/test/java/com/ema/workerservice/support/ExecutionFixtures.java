@@ -4,14 +4,21 @@ import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.execution.StepType;
 import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.shared.messaging.JobMessage;
+import com.ema.workerservice.config.settings.StorageSettings;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.execution.repositories.JobExecutionRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -21,15 +28,25 @@ import java.util.UUID;
 public class ExecutionFixtures {
     private final JdbcTemplate jdbcTemplate;
     private final JobExecutionRepository jobExecutionRepository;
+    private final S3Client s3Client;
+    private final StorageSettings storageSettings;
 
-    public ExecutionFixtures(JdbcTemplate jdbcTemplate, JobExecutionRepository jobExecutionRepository) {
+    public ExecutionFixtures(
+        JdbcTemplate jdbcTemplate,
+        JobExecutionRepository jobExecutionRepository,
+        S3Client s3Client,
+        StorageSettings storageSettings
+    ) {
         this.jdbcTemplate = jdbcTemplate;
         this.jobExecutionRepository = jobExecutionRepository;
+        this.s3Client = s3Client;
+        this.storageSettings = storageSettings;
     }
 
     public void deleteAll() {
         jdbcTemplate.update("DELETE FROM job_executions");
         jdbcTemplate.update("DELETE FROM workflow_executions");
+        jdbcTemplate.update("DELETE FROM file_metadata");
         jdbcTemplate.update("DELETE FROM workflow_steps");
         jdbcTemplate.update("DELETE FROM workflows");
         jdbcTemplate.update("DELETE FROM users");
@@ -55,28 +72,70 @@ public class ExecutionFixtures {
      * @return The jobs in step order.
      */
     public List<JobExecution> givenRun(StepType... stepTypes) {
+        List<Map.Entry<StepType, String>> steps = Arrays.stream(stepTypes)
+            .map(stepType -> Map.entry(stepType, "{}"))
+            .toList();
+
+        return givenRun(givenWorkflow(), null, steps);
+    }
+
+    /**
+     * Uploads the CSV as the workflow owner's input file, then creates a run on it with the given step types
+     * and JSON configs.
+     *
+     * @return The jobs in step order.
+     */
+    public List<JobExecution> givenRunWithInput(String csv, List<Map.Entry<StepType, String>> steps) {
         UUID workflowId = givenWorkflow();
+        UUID inputFileId = givenInputFile(ownerOf(workflowId), csv);
+
+        return givenRun(workflowId, inputFileId, steps);
+    }
+
+    private List<JobExecution> givenRun(UUID workflowId, UUID inputFileId, List<Map.Entry<StepType, String>> steps) {
         UUID workflowExecutionId = UUID.randomUUID();
 
         jdbcTemplate.update(
-            "INSERT INTO workflow_executions (id, workflow_id, status, started_at) VALUES (?, ?, ?, ?)",
-            workflowExecutionId, workflowId, WorkflowExecutionStatus.RUNNING.name(), Timestamp.from(Instant.now())
+            "INSERT INTO workflow_executions (id, workflow_id, status, started_at, input_file_id) VALUES (?, ?, ?, ?, ?)",
+            workflowExecutionId, workflowId, WorkflowExecutionStatus.RUNNING.name(), Timestamp.from(Instant.now()),
+            inputFileId
         );
 
         List<JobExecution> jobs = new ArrayList<>();
-        for (int i = 0; i < stepTypes.length; i++) {
-            UUID stepId = givenStep(workflowId, i + 1, stepTypes[i]);
+        for (int i = 0; i < steps.size(); i++) {
+            UUID stepId = givenStep(workflowId, i + 1, steps.get(i).getKey(), steps.get(i).getValue());
             jobs.add(jobExecutionRepository.save(new JobExecution(workflowExecutionId, stepId)));
         }
 
         return jobs;
     }
 
+    /** Puts the CSV in storage and records it as the user's upload, as the gateway's upload endpoint does. */
+    public UUID givenInputFile(UUID userId, String csv) {
+        UUID fileId = UUID.randomUUID();
+        String storageKey = "uploads/" + userId + "/" + fileId + ".csv";
+
+        s3Client.putObject(
+            builder -> builder.bucket(storageSettings.bucket()).key(storageKey).contentType("text/csv"),
+            RequestBody.fromString(csv, StandardCharsets.UTF_8)
+        );
+        jdbcTemplate.update(
+            "INSERT INTO file_metadata (id, user_id, storage_key, original_filename, content_type) VALUES (?, ?, ?, ?, ?)",
+            fileId, userId, storageKey, "input.csv", "text/csv"
+        );
+
+        return fileId;
+    }
+
     public UUID givenStep(UUID workflowId, int stepOrder, StepType stepType) {
+        return givenStep(workflowId, stepOrder, stepType, "{}");
+    }
+
+    public UUID givenStep(UUID workflowId, int stepOrder, StepType stepType, String config) {
         UUID stepId = UUID.randomUUID();
         jdbcTemplate.update(
-            "INSERT INTO workflow_steps (id, workflow_id, step_order, step_type) VALUES (?, ?, ?, ?)",
-            stepId, workflowId, stepOrder, stepType.name()
+            "INSERT INTO workflow_steps (id, workflow_id, step_order, step_type, config) VALUES (?, ?, ?, ?, ?::jsonb)",
+            stepId, workflowId, stepOrder, stepType.name(), config
         );
         return stepId;
     }
@@ -131,6 +190,43 @@ public class ExecutionFixtures {
             "SELECT finished_at FROM workflow_executions WHERE id = ?", Timestamp.class, workflowExecutionId
         );
         return finishedAt == null ? null : finishedAt.toInstant();
+    }
+
+    public UUID ownerOf(UUID workflowId) {
+        return jdbcTemplate.queryForObject("SELECT user_id FROM workflows WHERE id = ?", UUID.class, workflowId);
+    }
+
+    public UUID reportFileIdOf(UUID workflowExecutionId) {
+        return jdbcTemplate.queryForObject(
+            "SELECT report_file_id FROM workflow_executions WHERE id = ?", UUID.class, workflowExecutionId
+        );
+    }
+
+    public UUID fileOwnerOf(UUID fileId) {
+        return jdbcTemplate.queryForObject("SELECT user_id FROM file_metadata WHERE id = ?", UUID.class, fileId);
+    }
+
+    public String fileStorageKeyOf(UUID fileId) {
+        return jdbcTemplate.queryForObject("SELECT storage_key FROM file_metadata WHERE id = ?", String.class, fileId);
+    }
+
+    public int countFilesWithKey(String storageKey) {
+        Integer count = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM file_metadata WHERE storage_key = ?", Integer.class, storageKey
+        );
+        return count == null ? 0 : count;
+    }
+
+    public String readObject(String key) {
+        return s3Client.getObjectAsBytes(builder -> builder.bucket(storageSettings.bucket()).key(key))
+            .asString(StandardCharsets.UTF_8);
+    }
+
+    public List<String> listObjectKeys(String prefix) {
+        return s3Client.listObjectsV2(builder -> builder.bucket(storageSettings.bucket()).prefix(prefix))
+            .contents().stream()
+            .map(S3Object::key)
+            .toList();
     }
 
     public JobExecution reload(JobExecution job) {
