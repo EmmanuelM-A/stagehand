@@ -68,6 +68,7 @@ class ExecutionControllerTest extends AbstractPostgresTest {
     void cleanUp() {
         jdbcTemplate.update("DELETE FROM job_executions");
         jdbcTemplate.update("DELETE FROM workflow_executions");
+        jdbcTemplate.update("DELETE FROM file_metadata");
         jdbcTemplate.update("DELETE FROM workflow_steps");
         jdbcTemplate.update("DELETE FROM workflows");
         jdbcTemplate.update("DELETE FROM refresh_tokens");
@@ -209,6 +210,50 @@ class ExecutionControllerTest extends AbstractPostgresTest {
 
         mockMvc.perform(authed(post(WORKFLOWS + "/" + workflowId + "/executions"), session))
             .andExpect(status().isConflict());
+
+        assertThat(runCount(workflowId)).isZero();
+        assertNothingPublished();
+    }
+
+    @Test
+    void start_with_an_owned_file_should_return_201_with_the_input_file() throws Exception {
+        Session session = registerAndLogin("execution-with-file@example.com");
+        UUID workflowId = createWorkflow(session, 1);
+        makeDataWorkflow(workflowId);
+        UUID fileId = insertFile(session.userId());
+
+        mockMvc.perform(authed(post(WORKFLOWS + "/" + workflowId + "/executions"), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fileId\":\"" + fileId + "\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.data.inputFileId").value(fileId.toString()));
+    }
+
+    @Test
+    void start_for_a_data_workflow_without_a_file_should_return_400_and_create_nothing() throws Exception {
+        Session session = registerAndLogin("execution-no-file@example.com");
+        UUID workflowId = createWorkflow(session, 1);
+        makeDataWorkflow(workflowId);
+
+        mockMvc.perform(authed(post(WORKFLOWS + "/" + workflowId + "/executions"), session))
+            .andExpect(status().isBadRequest());
+
+        assertThat(runCount(workflowId)).isZero();
+        assertNothingPublished();
+    }
+
+    @Test
+    void start_with_another_users_file_should_return_403_and_create_nothing() throws Exception {
+        Session session = registerAndLogin("execution-owner@example.com");
+        Session other = registerAndLogin("execution-file-owner@example.com");
+        UUID workflowId = createWorkflow(session, 1);
+        makeDataWorkflow(workflowId);
+        UUID othersFile = insertFile(other.userId());
+
+        mockMvc.perform(authed(post(WORKFLOWS + "/" + workflowId + "/executions"), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fileId\":\"" + othersFile + "\"}"))
+            .andExpect(status().isForbidden());
 
         assertThat(runCount(workflowId)).isZero();
         assertNothingPublished();
@@ -469,6 +514,18 @@ class ExecutionControllerTest extends AbstractPostgresTest {
 
     private String runStatus(UUID runId) {
         return jdbcTemplate.queryForObject("SELECT status FROM workflow_executions WHERE id = ?", String.class, runId);
+    }
+
+    private void makeDataWorkflow(UUID workflowId) {
+        jdbcTemplate.update("UPDATE workflow_steps SET step_type = 'VALIDATE' WHERE workflow_id = ?", workflowId);
+    }
+
+    private UUID insertFile(UUID userId) {
+        return jdbcTemplate.queryForObject(
+            "INSERT INTO file_metadata (user_id, storage_key, original_filename, content_type) " +
+                "VALUES (?, ?, 'data.csv', 'text/csv') RETURNING id",
+            UUID.class, userId, "uploads/" + userId + "/" + UUID.randomUUID() + ".csv"
+        );
     }
 
     private long runCount(UUID workflowId) {

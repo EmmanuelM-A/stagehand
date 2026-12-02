@@ -2,6 +2,7 @@ package com.ema.apigateway.integration.execution.services;
 
 import com.ema.apigateway.auth.domain.UserRole;
 import com.ema.apigateway.auth.entities.User;
+import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
@@ -11,6 +12,7 @@ import com.ema.apigateway.execution.entities.JobExecution;
 import com.ema.apigateway.execution.entities.WorkflowExecution;
 import com.ema.apigateway.execution.messaging.JobReadyEvent;
 import com.ema.apigateway.execution.services.ExecutionService;
+import com.ema.apigateway.files.entities.FileMetadata;
 import com.ema.apigateway.workflow.entities.Workflow;
 import com.ema.apigateway.workflow.entities.WorkflowStep;
 import com.ema.shared.execution.JobExecutionStatus;
@@ -141,6 +143,53 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         Workflow workflow = persistWorkflowWithSteps(owner.getId(), 1);
 
         assertThrows(NotFoundException.class, () -> executionService.startExecution(workflow.getId(), UUID.randomUUID(), null));
+
+        assertThat(countRuns(workflow.getId())).isZero();
+        assertThat(publishedMessages()).isEmpty();
+    }
+
+    @Test
+    void start_execution_should_store_the_input_file_on_the_run() {
+        User user = persistUser();
+        Workflow workflow = persistDataWorkflow(user.getId());
+        UUID fileId = persistFile(user.getId());
+
+        ViewableWorkflowExecution result = executionService.startExecution(workflow.getId(), user.getId(), fileId);
+
+        assertThat(result.inputFileId()).isEqualTo(fileId);
+        assertThat(findRun(result.id()).getInputFileId()).isEqualTo(fileId);
+    }
+
+    @Test
+    void start_execution_should_require_a_file_for_data_steps_and_save_nothing() {
+        User user = persistUser();
+        Workflow workflow = persistDataWorkflow(user.getId());
+
+        assertThrows(BadRequestException.class, () -> executionService.startExecution(workflow.getId(), user.getId(), null));
+
+        assertThat(countRuns(workflow.getId())).isZero();
+        assertThat(publishedMessages()).isEmpty();
+    }
+
+    @Test
+    void start_execution_should_reject_another_users_file_and_save_nothing() {
+        User user = persistUser();
+        User other = persistUser();
+        Workflow workflow = persistDataWorkflow(user.getId());
+        UUID othersFile = persistFile(other.getId());
+
+        assertThrows(ForbiddenException.class, () -> executionService.startExecution(workflow.getId(), user.getId(), othersFile));
+
+        assertThat(countRuns(workflow.getId())).isZero();
+        assertThat(publishedMessages()).isEmpty();
+    }
+
+    @Test
+    void start_execution_should_reject_an_unknown_file_and_save_nothing() {
+        User user = persistUser();
+        Workflow workflow = persistDataWorkflow(user.getId());
+
+        assertThrows(NotFoundException.class, () -> executionService.startExecution(workflow.getId(), user.getId(), UUID.randomUUID()));
 
         assertThat(countRuns(workflow.getId())).isZero();
         assertThat(publishedMessages()).isEmpty();
@@ -341,6 +390,20 @@ class ExecutionServiceTest extends AbstractPostgresTest {
         entityManager.flush();
 
         return workflow;
+    }
+
+    private Workflow persistDataWorkflow(UUID userId) {
+        Workflow workflow = persistWorkflowWithSteps(userId, 1);
+        entityManager.persist(new WorkflowStep(workflow.getId(), 2, StepType.VALIDATE, "{}"));
+        entityManager.flush();
+        return workflow;
+    }
+
+    private UUID persistFile(UUID userId) {
+        FileMetadata file = new FileMetadata(userId, "uploads/" + userId + "/" + UUID.randomUUID() + ".csv", "data.csv", "text/csv");
+        entityManager.persist(file);
+        entityManager.flush();
+        return file.getId();
     }
 
     private WorkflowExecution persistRun(UUID workflowId, WorkflowExecutionStatus status) {
