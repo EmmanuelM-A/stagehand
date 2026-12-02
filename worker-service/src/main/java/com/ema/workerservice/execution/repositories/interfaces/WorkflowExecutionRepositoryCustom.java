@@ -16,4 +16,6 @@ public interface WorkflowExecutionRepositoryCustom {
      * @return True if the status was changed.
      */
     boolean transitionStatus(UUID workflowExecutionId, WorkflowExecutionStatus from, WorkflowExecutionStatus to);
+
+    void setReportFile(UUID workflowExecutionId, UUID reportFileId);
 }

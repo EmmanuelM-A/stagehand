@@ -64,4 +64,24 @@ public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionReposit
             );
         }
     }
+
+    @Override
+    public void setReportFile(UUID workflowExecutionId, UUID reportFileId) {
+        try {
+            entityManager.createQuery(
+                "UPDATE WorkflowExecution execution " +
+                    "SET execution.reportFileId = :reportFileId " +
+                    "WHERE execution.id = :workflowExecutionId"
+                )
+                .setParameter("reportFileId", reportFileId)
+                .setParameter("workflowExecutionId", workflowExecutionId)
+                .executeUpdate();
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst setting the report file for the workflow execution",
+                "WORKFLOW_EXECUTION_UPDATE_ERROR",
+                e
+            );
+        }
+    }
 }

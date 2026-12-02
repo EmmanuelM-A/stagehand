@@ -24,6 +24,12 @@ public class WorkflowExecution {
     @Column(nullable = false, length = 20)
     private WorkflowExecutionStatus status;
 
+    @Column(name = "input_file_id")
+    private UUID inputFileId;
+
+    @Column(name = "report_file_id")
+    private UUID reportFileId;
+
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
 
@@ -33,6 +39,7 @@ public class WorkflowExecution {
     @Override
     public String toString() {
         return "WorkflowExecution[id: " + id + ", workflowId: " + workflowId + ", status: " + status +
+            ", inputFileId: " + inputFileId + ", reportFileId: " + reportFileId +
             ", startedAt: " + startedAt + ", finishedAt: " + finishedAt + "]";
     }
 }

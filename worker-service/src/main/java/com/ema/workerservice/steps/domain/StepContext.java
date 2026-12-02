@@ -12,7 +12,8 @@ public record StepContext(
     UUID stepId,
     StepType stepType,
     int stepOrder,
-    StepConfig config
+    StepConfig config,
+    UUID inputFileId
 ) {
     // Each handler knows its own config type, e.g. context.configAs(NotifyConfig.class).
     public <T extends StepConfig> T configAs(Class<T> type) {

@@ -78,7 +78,8 @@ public class JobExecutionService {
             step.getId(),
             step.getStepType(),
             step.getStepOrder(),
-            config
+            config,
+            workflowExecution.getInputFileId()
         ));
 
         // Published only once the completion has committed, so the next job never starts ahead of this one.
