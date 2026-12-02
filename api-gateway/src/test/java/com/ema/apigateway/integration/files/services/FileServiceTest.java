@@ -4,6 +4,7 @@ import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
+import com.ema.apigateway.files.dto.DownloadedFile;
 import com.ema.apigateway.files.dto.ViewableFile;
 import com.ema.apigateway.files.entities.FileMetadata;
 import com.ema.apigateway.files.repositories.FileMetadataRepository;
@@ -25,7 +26,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.services.s3.S3Client;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -40,6 +47,7 @@ import static org.mockito.Mockito.doThrow;
 class FileServiceTest extends AbstractStorageTest {
 
     private static final String CSV_BODY = "date,amount\n2026-01-01,10\n";
+    private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
 
     @Autowired
     private FileService fileService;
@@ -73,6 +81,10 @@ class FileServiceTest extends AbstractStorageTest {
             )
             .setParameter("userId", userId)
             .getSingleResult();
+    }
+
+    private static HttpResponse<String> fetch(String url) throws Exception {
+        return HTTP_CLIENT.send(HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private static Stream<Arguments> invalidUploads() {
@@ -186,5 +198,40 @@ class FileServiceTest extends AbstractStorageTest {
         UUID userId = TestUsers.persistUser(entityManager);
 
         assertThrows(NotFoundException.class, () -> fileService.getFile(userId, UUID.randomUUID()));
+    }
+
+    // ////////////////////////////////////// getDownloadUrl //////////////////////////////////////
+
+    @Test
+    void get_download_url_should_return_a_url_that_downloads_the_file_under_its_original_name() throws Exception {
+        UUID userId = TestUsers.persistUser(entityManager);
+        ViewableFile uploaded = upload(userId, "report.csv");
+
+        DownloadedFile download = fileService.getDownloadUrl(userId, uploaded.id());
+
+        assertThat(download.expiresAt()).isBetween(Instant.now(), Instant.now().plus(Duration.ofMinutes(11)));
+
+        HttpResponse<String> response = fetch(download.url());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).isEqualTo(CSV_BODY);
+        assertThat(response.headers().firstValue("Content-Disposition")).hasValueSatisfying(
+            header -> assertThat(header).contains("attachment").contains("report.csv")
+        );
+    }
+
+    @Test
+    void get_download_url_should_reject_another_users_file() {
+        UUID owner = TestUsers.persistUser(entityManager);
+        UUID other = TestUsers.persistUser(entityManager);
+        ViewableFile uploaded = upload(owner, "data.csv");
+
+        assertThrows(ForbiddenException.class, () -> fileService.getDownloadUrl(other, uploaded.id()));
+    }
+
+    @Test
+    void get_download_url_should_throw_not_found_for_unknown_file() {
+        UUID userId = TestUsers.persistUser(entityManager);
+
+        assertThrows(NotFoundException.class, () -> fileService.getDownloadUrl(userId, UUID.randomUUID()));
     }
 }

@@ -19,6 +19,10 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import software.amazon.awssdk.services.s3.S3Client;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -42,6 +46,7 @@ class FileControllerTest extends AbstractStorageTest {
     private static final String FILES = "/api/v1/files";
     private static final String UNKNOWN_ID = "11111111-1111-1111-1111-111111111111";
     private static final String CSV_BODY = "date,amount\n2026-01-01,10\n";
+    private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -118,13 +123,26 @@ class FileControllerTest extends AbstractStorageTest {
         return s3Client.listObjectsV2(b -> b.bucket(BUCKET).prefix("uploads/" + userId + "/")).keyCount();
     }
 
+    private String downloadUrl(Session session, UUID fileId) throws Exception {
+        MvcResult result = mockMvc.perform(authed(get(FILES + "/" + fileId + "/download"), session))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.data.url");
+    }
+
+    private static HttpResponse<String> fetch(String url) throws Exception {
+        return HTTP_CLIENT.send(HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     // ARGUMENT SOURCES
 
     private static Stream<Arguments> allEndpoints() {
         return Stream.of(
             arguments("POST", FILES),
             arguments("GET", FILES),
-            arguments("GET", FILES + "/" + UNKNOWN_ID)
+            arguments("GET", FILES + "/" + UNKNOWN_ID),
+            arguments("GET", FILES + "/" + UNKNOWN_ID + "/download")
         );
     }
 
@@ -233,5 +251,63 @@ class FileControllerTest extends AbstractStorageTest {
         Session session = registerAndLogin("file-non-uuid@example.com");
 
         mockMvc.perform(authed(get(FILES + "/not-a-uuid"), session)).andExpect(status().isBadRequest());
+    }
+
+    // DOWNLOAD
+
+    @Test
+    void owner_download_should_return_200_with_a_url_that_fetches_the_file() throws Exception {
+        Session session = registerAndLogin("file-download@example.com");
+        UUID fileId = uploadFile(session, "data.csv");
+
+        mockMvc.perform(authed(get(FILES + "/" + fileId + "/download"), session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.url").isNotEmpty())
+            .andExpect(jsonPath("$.data.expiresAt").isNotEmpty());
+
+        HttpResponse<String> response = fetch(downloadUrl(session, fileId));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).isEqualTo(CSV_BODY);
+    }
+
+    @Test
+    void file_url_without_a_presigned_signature_should_be_denied() throws Exception {
+        Session session = registerAndLogin("file-download-unsigned@example.com");
+        UUID fileId = uploadFile(session, "data.csv");
+        String url = downloadUrl(session, fileId);
+
+        HttpResponse<String> response = fetch(url.substring(0, url.indexOf('?')));
+
+        assertThat(response.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void file_url_with_a_tampered_signature_should_be_denied() throws Exception {
+        Session session = registerAndLogin("file-download-tampered@example.com");
+        UUID fileId = uploadFile(session, "data.csv");
+        String url = downloadUrl(session, fileId);
+
+        HttpResponse<String> response = fetch(url.replaceAll("X-Amz-Signature=[0-9a-f]+", "X-Amz-Signature=" + "0".repeat(64)));
+
+        assertThat(response.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void another_users_download_should_return_403_without_a_url() throws Exception {
+        Session owner = registerAndLogin("file-download-owner@example.com");
+        Session intruder = registerAndLogin("file-download-intruder@example.com");
+        UUID fileId = uploadFile(owner, "data.csv");
+
+        mockMvc.perform(authed(get(FILES + "/" + fileId + "/download"), intruder))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.data.url").doesNotExist());
+    }
+
+    @Test
+    void unknown_file_download_should_return_404() throws Exception {
+        Session session = registerAndLogin("file-download-unknown@example.com");
+
+        mockMvc.perform(authed(get(FILES + "/" + UNKNOWN_ID + "/download"), session)).andExpect(status().isNotFound());
     }
 }
