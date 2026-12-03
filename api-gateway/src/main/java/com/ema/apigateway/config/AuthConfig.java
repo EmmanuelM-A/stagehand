@@ -3,6 +3,7 @@ package com.ema.apigateway.config;
 import com.ema.apigateway.auth.services.BCryptEncoder;
 import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
 import com.ema.apigateway.middlewares.AuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -32,6 +33,10 @@ public class AuthConfig {
                 sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .authorizeHttpRequests(auth -> auth
+                // A stream ends on an async dispatch, which AuthenticationFilter skips. The request that opened
+                // the stream was already authenticated, so these dispatches are let through.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+
                 // Public routes
                 .requestMatchers(
                     "/api/v1/auth/register",

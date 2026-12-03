@@ -2,6 +2,7 @@ package com.ema.apigateway.responses;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import java.time.Instant;
@@ -42,7 +43,8 @@ public class ApiResponse {
     ) {
         ErrorInfo errorInfo = new ErrorInfo(errorCode, details, stackTrace);
         ErrorResponse response = new ErrorResponse(false, Instant.now(), message, errorInfo);
-        return ResponseEntity.status(status).headers(headers).body(response);
+        // NOTE: Set explicitly so an error is still written when the client only accepts another type, like an event stream.
+        return ResponseEntity.status(status).headers(headers).contentType(MediaType.APPLICATION_JSON).body(response);
     }
 
     public static <T> ResponseEntity<ErrorResponse> error(

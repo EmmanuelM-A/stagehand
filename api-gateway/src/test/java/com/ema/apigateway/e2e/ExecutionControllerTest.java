@@ -1,6 +1,10 @@
 package com.ema.apigateway.e2e;
 
 import com.ema.apigateway.support.AbstractPostgresTest;
+import com.ema.shared.execution.JobExecutionStatus;
+import com.ema.shared.execution.WorkflowExecutionStatus;
+import com.ema.shared.messaging.ExecutionChannels;
+import com.ema.shared.messaging.ExecutionEvent;
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.messaging.JobQueues;
 import com.jayway.jsonpath.JsonPath;
@@ -15,23 +19,29 @@ import org.mockito.Mockito;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
+import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,9 +49,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * End-to-end tests for the execution endpoints: starting and listing runs under /workflows/{id}/executions, and
- * reading, cancelling and retrying them under /executions/{id}. Requests run through the real security filter
- * chain, controllers, services and repositories against Postgres. There is no test-managed transaction, so every
- * request commits for real, and RabbitMQ is the test profile's mock template.
+ * reading, streaming, cancelling and retrying them under /executions/{id}. Requests run through the real security
+ * filter chain, controllers, services and repositories against Postgres. There is no test-managed transaction, so
+ * every request commits for real. RabbitMQ is the test profile's mock template, and execution events go through
+ * the real Redis container.
  */
 @AutoConfigureMockMvc
 class ExecutionControllerTest extends AbstractPostgresTest {
@@ -55,6 +66,8 @@ class ExecutionControllerTest extends AbstractPostgresTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private RabbitTemplate rabbitTemplate;
+    @Autowired private StringRedisTemplate redisTemplate;
+    @Autowired private ObjectMapper objectMapper;
 
     private record Session(UUID userId, String token) {}
 
@@ -92,6 +105,7 @@ class ExecutionControllerTest extends AbstractPostgresTest {
         return Stream.of(
             arguments("GET", EXECUTIONS + "/" + executionId),
             arguments("GET", EXECUTIONS + "/" + executionId + "/jobs"),
+            arguments("GET", EXECUTIONS + "/" + executionId + "/stream"),
             arguments("POST", EXECUTIONS + "/" + executionId + "/cancel"),
             arguments("POST", EXECUTIONS + "/" + executionId + "/retry")
         );
@@ -421,7 +435,109 @@ class ExecutionControllerTest extends AbstractPostgresTest {
         assertNothingPublished();
     }
 
+    // STREAM
+
+    @Test
+    void stream_should_send_the_owner_a_snapshot_of_the_run() throws Exception {
+        Session session = registerAndLogin("execution-stream@example.com");
+        UUID runId = startRun(session, createWorkflow(session, 2));
+
+        MvcResult result = openStream(runId, session);
+
+        assertThat(streamed(result))
+            .contains("event:snapshot")
+            .contains(runId.toString())
+            .contains(jobIds(runId).get(1).toString());
+    }
+
+    @Test
+    void stream_should_forward_job_events_published_to_redis_without_polling() throws Exception {
+        Session session = registerAndLogin("execution-stream-live@example.com");
+        UUID runId = startRun(session, createWorkflow(session, 2));
+        UUID jobId = jobIds(runId).get(0);
+        MvcResult result = openStream(runId, session);
+
+        publishEvent(ExecutionEvent.job(runId, jobId, null, JobExecutionStatus.RUNNING));
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(streamed(result))
+            .contains("event:job")
+            .contains(jobId.toString())
+            .contains("\"jobStatus\":\"RUNNING\""));
+    }
+
+    @Test
+    void stream_should_not_forward_events_for_other_runs() throws Exception {
+        Session session = registerAndLogin("execution-stream-other@example.com");
+        UUID workflowId = createWorkflow(session, 1);
+        UUID watchedRunId = startRun(session, workflowId);
+        UUID otherRunId = startRun(session, workflowId);
+        MvcResult result = openStream(watchedRunId, session);
+
+        publishEvent(ExecutionEvent.job(otherRunId, jobIds(otherRunId).get(0), null, JobExecutionStatus.RUNNING));
+        publishEvent(ExecutionEvent.job(watchedRunId, jobIds(watchedRunId).get(0), null, JobExecutionStatus.RUNNING));
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(streamed(result)).contains("event:job"));
+        assertThat(streamed(result)).doesNotContain(jobIds(otherRunId).get(0).toString());
+    }
+
+    @Test
+    void stream_should_close_once_the_run_reaches_a_final_status() throws Exception {
+        Session session = registerAndLogin("execution-stream-close@example.com");
+        UUID runId = startRun(session, createWorkflow(session, 1));
+        MvcResult result = openStream(runId, session);
+
+        publishEvent(ExecutionEvent.run(runId, WorkflowExecutionStatus.COMPLETED));
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(streamed(result))
+            .contains("event:run")
+            .contains("\"runStatus\":\"COMPLETED\""));
+        result.getAsyncResult(5000);
+        mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk());
+    }
+
+    @Test
+    void stream_of_a_finished_run_should_send_the_snapshot_and_close() throws Exception {
+        Session session = registerAndLogin("execution-stream-finished@example.com");
+        UUID runId = startRun(session, createWorkflow(session, 2));
+        failRunAtStep(runId, 0);
+
+        MvcResult result = openStream(runId, session);
+
+        assertThat(streamed(result)).contains("event:snapshot").contains("FAILED");
+        result.getAsyncResult(5000);
+        mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk());
+    }
+
+    @Test
+    void stream_of_another_users_run_should_return_403_when_asking_for_an_event_stream() throws Exception {
+        Session owner = registerAndLogin("execution-stream-owner@example.com");
+        Session intruder = registerAndLogin("execution-stream-intruder@example.com");
+        UUID runId = startRun(owner, createWorkflow(owner, 1));
+
+        MvcResult result = mockMvc.perform(authed(get(EXECUTIONS + "/" + runId + "/stream"), intruder)
+                .accept(MediaType.TEXT_EVENT_STREAM))
+            .andExpect(status().isForbidden())
+            .andReturn();
+
+        assertThat(streamed(result)).doesNotContain("event:");
+    }
+
     // HELPERS
+
+    private MvcResult openStream(UUID runId, Session session) throws Exception {
+        return mockMvc.perform(authed(get(EXECUTIONS + "/" + runId + "/stream"), session)
+                .accept(MediaType.TEXT_EVENT_STREAM))
+            .andExpect(MockMvcResultMatchers.request().asyncStarted())
+            .andReturn();
+    }
+
+    private String streamed(MvcResult result) throws Exception {
+        return result.getResponse().getContentAsString();
+    }
+
+    private void publishEvent(ExecutionEvent event) {
+        redisTemplate.convertAndSend(ExecutionChannels.channel(event.executionId()), objectMapper.writeValueAsString(event));
+    }
 
     private Session registerAndLogin(String email) throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
