@@ -1,5 +1,6 @@
 package com.ema.apigateway.execution.messaging;
 
+import com.ema.apigateway.execution.services.ExecutionStreamService;
 import com.ema.shared.messaging.ExecutionEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,13 +18,14 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class ExecutionEventListener implements MessageListener {
     private final ObjectMapper objectMapper;
+    private final ExecutionStreamService executionStreamService;
 
     @Override
     public void onMessage(@NonNull Message message, byte[] pattern) {
         try {
             ExecutionEvent event = objectMapper.readValue(message.getBody(), ExecutionEvent.class);
 
-            log.debug("Received execution event for '{}': {}", event.executionId(), event);
+            executionStreamService.dispatch(event);
         } catch (Exception e) {
             // Thrown exceptions would reach the listener container, so a bad message is logged and skipped.
             log.error("Failed to read execution event: {}", e.getMessage(), e);

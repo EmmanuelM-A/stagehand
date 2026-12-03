@@ -5,6 +5,7 @@ import com.ema.apigateway.exceptions.BadRequestException;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
+import com.ema.apigateway.execution.dto.ExecutionSnapshot;
 import com.ema.apigateway.execution.dto.ViewableJobExecution;
 import com.ema.apigateway.execution.dto.ViewableWorkflowExecution;
 import com.ema.apigateway.execution.entities.JobExecution;
@@ -219,6 +220,19 @@ public class ExecutionService {
         ));
 
         return ViewableWorkflowExecution.toViewable(retried);
+    }
+
+    public ExecutionSnapshot getExecutionSnapshot(@NotNull UUID workflowExecutionId, @NotNull UUID userId) {
+        findOrThrowUser(userId);
+
+        WorkflowExecution workflowExecution = findOwnedWorkflowExecutionOrThrow(workflowExecutionId, userId);
+
+        List<JobExecution> jobExecutions = jobExecutionRepository.listJobExecutionsForWorkflowExecution(workflowExecutionId);
+
+        return new ExecutionSnapshot(
+            ViewableWorkflowExecution.toViewable(workflowExecution),
+            jobExecutions.stream().map(ViewableJobExecution::toViewable).toList()
+        );
     }
 
     private void publishJob(JobExecution jobExecution) {
