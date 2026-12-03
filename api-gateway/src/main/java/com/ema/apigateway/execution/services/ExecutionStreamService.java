@@ -59,14 +59,15 @@ public class ExecutionStreamService {
         });
         emitter.onError(e -> remove(executionId, emitter));
 
-        ExecutionSnapshot snapshot;
+        ExecutionSnapshot snapshot = null;
 
         try {
             snapshot = executionService.getExecutionSnapshot(executionId, userId);
-        } catch (RuntimeException e) {
-            // The emitter is never returned, so its callbacks would never fire to remove it.
-            remove(executionId, emitter);
-            throw e;
+        } finally {
+            // On a failure the emitter is never returned, so its callbacks would never fire to remove it.
+            if (snapshot == null) {
+                remove(executionId, emitter);
+            }
         }
 
         try {

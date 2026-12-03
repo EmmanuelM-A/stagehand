@@ -4,6 +4,7 @@ import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.UserRepository;
 import com.ema.apigateway.config.settings.StorageSettings;
 import com.ema.apigateway.exceptions.BadRequestException;
+import com.ema.apigateway.exceptions.DatabaseException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.InternalServerException;
 import com.ema.apigateway.exceptions.NotFoundException;
@@ -123,7 +124,7 @@ public class FileService {
 
         try {
             saved = fileMetadataRepository.create(entity);
-        } catch (RuntimeException e) {
+        } catch (DatabaseException e) {
             log.warn("Saving metadata failed for the object '{}', deleting it from storage", storageKey);
             try {
                 s3Client.deleteObject(b -> b.bucket(storageSettings.bucket()).key(storageKey));
