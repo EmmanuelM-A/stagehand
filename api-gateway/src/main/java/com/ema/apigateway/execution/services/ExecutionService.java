@@ -20,6 +20,7 @@ import com.ema.apigateway.workflow.repositories.WorkflowStepRepository;
 import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.execution.StepType;
 import com.ema.shared.execution.WorkflowExecutionStatus;
+import com.ema.shared.messaging.ExecutionEvent;
 import com.ema.shared.messaging.JobMessage;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.context.ApplicationEventPublisher;
@@ -175,6 +176,11 @@ public class ExecutionService {
 
         jobExecutionRepository.cancelPendingJobExecutions(workflowExecutionId);
 
+        eventPublisher.publishEvent(ExecutionEvent.run(
+            workflowExecutionId,
+            WorkflowExecutionStatus.CANCELLED
+        ));
+
         return ViewableWorkflowExecution.toViewable(cancelled);
     }
 
@@ -206,6 +212,11 @@ public class ExecutionService {
         );
 
         publishJob(failedJobExecution);
+
+        eventPublisher.publishEvent(ExecutionEvent.run(
+            workflowExecutionId,
+            WorkflowExecutionStatus.RUNNING
+        ));
 
         return ViewableWorkflowExecution.toViewable(retried);
     }

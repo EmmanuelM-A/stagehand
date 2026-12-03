@@ -10,6 +10,7 @@ import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
+import com.ema.workerservice.execution.messaging.ExecutionEventPublisher;
 import com.ema.workerservice.execution.messaging.JobPublisher;
 import com.ema.workerservice.execution.repositories.JobExecutionRepository;
 import com.ema.workerservice.execution.repositories.WorkflowExecutionRepository;
@@ -76,6 +77,9 @@ class JobExecutionServiceTest {
     @Mock
     private PlatformTransactionManager transactionManager;
 
+    @Mock
+    private ExecutionEventPublisher executionEventPublisher;
+
     private JobExecutionService jobExecutionService;
 
     @BeforeEach
@@ -90,7 +94,8 @@ class JobExecutionServiceTest {
             new StepHandlerRegistry(List.of(handler)),
             jobPublisher,
             new TransactionTemplate(transactionManager),
-            JsonMapper.builder().build()
+            JsonMapper.builder().build(),
+            executionEventPublisher
         );
     }
 
