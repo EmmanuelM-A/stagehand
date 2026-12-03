@@ -57,3 +57,6 @@ app:
     region: ${AWS_REGION}
     bucket: ${S3_BUCKET}
     download-url-expiry-mins: ${S3_DOWNLOAD_URL_EXPIRY_MINS:15}
+
+  executions:
+    stream-timeout-mins: ${EXECUTION_STREAM_TIMEOUT_MINS:30}

@@ -38,3 +38,6 @@ app:
     region: ${AWS_REGION:us-east-1}
     bucket: ${S3_BUCKET:stagehand-files}
     download-url-expiry-mins: ${S3_DOWNLOAD_URL_EXPIRY_MINS:15}
+
+  executions:
+    stream-timeout-mins: ${EXECUTION_STREAM_TIMEOUT_MINS:30}

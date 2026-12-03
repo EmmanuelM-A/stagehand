@@ -10,7 +10,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
     ApplicationSettings.class,
     AuthSettings.class,
     RepositorySettings.class,
-    StorageSettings.class
+    StorageSettings.class,
+    ExecutionSettings.class
 })
 public class ApiGatewayApplication {
     public static void main(String[] args) {
