@@ -3,13 +3,17 @@ package com.ema.workerservice.execution.services;
 import com.ema.shared.execution.JobExecutionStatus;
 import com.ema.shared.execution.StepType;
 import com.ema.shared.execution.WorkflowExecutionStatus;
+import com.ema.shared.messaging.ExecutionEvent;
 import com.ema.shared.messaging.JobMessage;
 import com.ema.shared.steps.StepConfig;
 import com.ema.workerservice.exceptions.NotFoundException;
 import com.ema.workerservice.exceptions.StepFailedException;
+import com.ema.workerservice.execution.dto.MarkJobFailure;
+import com.ema.workerservice.execution.dto.NextJobMessage;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
+import com.ema.workerservice.execution.messaging.ExecutionEventPublisher;
 import com.ema.workerservice.execution.messaging.JobPublisher;
 import com.ema.workerservice.execution.repositories.JobExecutionRepository;
 import com.ema.workerservice.execution.repositories.WorkflowExecutionRepository;
@@ -46,6 +50,7 @@ public class JobExecutionService {
     private final JobPublisher jobPublisher;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
+    private final ExecutionEventPublisher executionEventPublisher;
 
     public void process(JobMessage message) {
         UUID jobExecutionId = message.jobExecutionId();
@@ -71,6 +76,14 @@ public class JobExecutionService {
 
         updateStatus(jobExecutionId, JobExecutionStatus.RUNNING);
 
+        executionEventPublisher.publish(new ExecutionEvent( // Job RUNNING
+            workflowExecution.getId(),
+            jobExecutionId,
+            step.getId(),
+            JobExecutionStatus.RUNNING,
+            workflowExecution.getStatus()
+        ));
+
         handler.execute(new StepContext(
             jobExecutionId,
             workflowExecution.getId(),
@@ -83,7 +96,27 @@ public class JobExecutionService {
         ));
 
         // Published only once the completion has committed, so the next job never starts ahead of this one.
-        completeAndFindNext(jobExecution, step).ifPresent(jobPublisher::publish);
+        NextJobMessage nextJobMessage = completeAndFindNext(jobExecution, step);
+
+        nextJobMessage.next().ifPresent(jobPublisher::publish);
+
+        executionEventPublisher.publish(new ExecutionEvent( // Job COMPLETED
+            workflowExecution.getId(),
+            jobExecutionId,
+            step.getId(),
+            JobExecutionStatus.COMPLETED,
+            workflowExecution.getStatus()
+        ));
+
+        if (nextJobMessage.runCompleted()) {
+            executionEventPublisher.publish(new ExecutionEvent( // Job COMPLETED and Workflow COMPLETED
+                workflowExecution.getId(),
+                jobExecutionId,
+                step.getId(),
+                JobExecutionStatus.COMPLETED,
+                WorkflowExecutionStatus.COMPLETED
+            ));
+        }
     }
 
     public int incrementAttemptCount(UUID jobExecutionId, String errorMessage) {
@@ -100,31 +133,65 @@ public class JobExecutionService {
         });
     }
 
-    // Called once a job has run out of retries, so the gateway can find and retry it.
-    public void markFailed(UUID jobExecutionId) {
-        markFailed(jobExecutionId, null);
+    /**
+     * Marks a job as failed, and transitions the workflow to FAILED if it was still RUNNING.
+     * Called once a job has run out of retries, so the gateway can find and retry it.
+     */
+    public MarkJobFailure markFailed(UUID jobExecutionId) {
+        return markFailed(jobExecutionId, null);
     }
 
-    // A null lastError keeps the error recorded by the last failed attempt.
-    public void markFailed(UUID jobExecutionId, String lastError) {
-        transactionTemplate.executeWithoutResult(txStatus -> {
+    /**
+     * Marks a job as failed, and transitions the workflow to FAILED if it was still RUNNING.
+     */
+    public MarkJobFailure markFailed(UUID jobExecutionId, String lastError) {
+        return transactionTemplate.execute(txStatus -> {
             Optional<JobExecution> jobExecution = jobExecutionRepository.findJobExecutionById(jobExecutionId);
 
-            if (jobExecution.isEmpty() || FINISHED_STATUSES.contains(jobExecution.get().getStatus())) {
-                return;
+            if (jobExecution.isEmpty()) {
+                return new MarkJobFailure(false, null);
+            }
+
+            if (FINISHED_STATUSES.contains(jobExecution.get().getStatus())) {
+                log.warn(
+                    "Job '{}' is already {}, skipping",
+                    jobExecutionId, jobExecution.get().getStatus()
+                );
+                return new MarkJobFailure(false, jobExecution.get().getExecutionId());
             }
 
             jobExecutionRepository.updateJobExecution(
                 jobExecutionId, new UpdateJobExecution(JobExecutionStatus.FAILED, null, lastError)
             );
 
-            workflowExecutionRepository.transitionStatus(
+            executionEventPublisher.publish(new ExecutionEvent( // Job FAILED);
+                jobExecution.get().getExecutionId(),
+                jobExecutionId,
+                jobExecution.get().getStepId(),
+                JobExecutionStatus.FAILED,
+                findWorkflowExecutionOrThrow(jobExecution.get().getExecutionId()).getStatus()
+            ));
+
+            boolean runTransitioned = workflowExecutionRepository.transitionStatus(
                 jobExecution.get().getExecutionId(), WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.FAILED
             );
+
+            if(runTransitioned) {
+                log.info("Workflow execution '{}' transitioned to FAILED", jobExecution.get().getExecutionId());
+                executionEventPublisher.publish(new ExecutionEvent( // Workflow FAILED
+                    jobExecution.get().getExecutionId(),
+                    jobExecutionId,
+                    jobExecution.get().getStepId(),
+                    JobExecutionStatus.FAILED,
+                    WorkflowExecutionStatus.FAILED
+                ));
+            }
+
+            return new MarkJobFailure(true, jobExecution.get().getExecutionId());
         });
     }
 
-    private Optional<JobMessage> completeAndFindNext(JobExecution jobExecution, WorkflowStep step) {
+    private NextJobMessage completeAndFindNext(JobExecution jobExecution, WorkflowStep step) {
         return transactionTemplate.execute(txStatus -> {
             jobExecutionRepository.updateJobExecution(
                 jobExecution.getId(), new UpdateJobExecution(
@@ -136,33 +203,52 @@ public class JobExecutionService {
             WorkflowExecution workflowExecution = findWorkflowExecutionOrThrow(jobExecution.getExecutionId());
 
             if (workflowExecution.getStatus() != WorkflowExecutionStatus.RUNNING) {
-                log.info("Workflow execution '{}' is {}, not queueing its next step",
-                    workflowExecution.getId(), workflowExecution.getStatus());
-                return Optional.<JobMessage>empty();
+                log.info(
+                    "Workflow execution '{}' is {}, not queueing its next step",
+                    workflowExecution.getId(), workflowExecution.getStatus()
+                );
+                return new NextJobMessage(Optional.empty(), false);
             }
 
             Optional<JobExecution> next = jobExecutionRepository.findNextJobExecution(
                 workflowExecution.getId(), step.getStepOrder()
             );
 
+            boolean runCompleted = false;
+
             if (next.isEmpty()) {
-                workflowExecutionRepository.transitionStatus(
+                runCompleted = workflowExecutionRepository.transitionStatus(
                     workflowExecution.getId(), WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.COMPLETED
                 );
-                log.info("Workflow execution '{}' completed", workflowExecution.getId());
             }
 
-            return next.map(job -> new JobMessage(job.getId(), job.getExecutionId(), job.getStepId()));
+            if (runCompleted) log.info("Workflow execution '{}' completed", workflowExecution.getId());
+
+            return new NextJobMessage(
+                next.map(n -> new JobMessage(n.getId(), n.getExecutionId(), n.getStepId())),
+                runCompleted
+            );
         });
     }
 
     private void cancel(JobExecution jobExecution) {
         if (jobExecution.getStatus() != JobExecutionStatus.CANCELLED) {
             updateStatus(jobExecution.getId(), JobExecutionStatus.CANCELLED);
+
+            executionEventPublisher.publish(new ExecutionEvent( // Job CANCELLED
+                jobExecution.getExecutionId(),
+                jobExecution.getId(),
+                jobExecution.getStepId(),
+                JobExecutionStatus.CANCELLED,
+                findWorkflowExecutionOrThrow(jobExecution.getExecutionId()).getStatus()
+            ));
         }
     }
 
-    // Each status change commits on its own so RUNNING is visible while the work is in progress.
+    /**
+     * Updates the job execution's status in a new transaction, so it is committed even if the
+     * current transaction rolls back.
+     */
     private void updateStatus(UUID jobExecutionId, JobExecutionStatus status) {
         transactionTemplate.executeWithoutResult(txStatus ->
             jobExecutionRepository.updateJobExecution(jobExecutionId, new UpdateJobExecution(status, null, null))
