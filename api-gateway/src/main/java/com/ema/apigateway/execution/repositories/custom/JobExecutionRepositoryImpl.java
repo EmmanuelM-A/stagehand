@@ -90,6 +90,24 @@ public class JobExecutionRepositoryImpl implements JobExecutionRepositoryCustom 
     }
 
     @Override
+    public List<JobExecution> listJobExecutionsForWorkflowExecution(UUID workflowExecutionId) {
+        try {
+            return entityManager.createQuery(
+                    ORDERED_BY_STEP_QUERY + "ORDER BY step.stepOrder ASC",
+                    JobExecution.class
+                )
+                .setParameter("workflowExecutionId", workflowExecutionId)
+                .getResultList();
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst listing job executions for a workflow execution",
+                "ERROR_FETCHING_JOB_EXECUTIONS",
+                e
+            );
+        }
+    }
+
+    @Override
     public Optional<JobExecution> findFirstJobExecutionByStatus(UUID workflowExecutionId, JobExecutionStatus status) {
         try {
             return entityManager.createQuery(

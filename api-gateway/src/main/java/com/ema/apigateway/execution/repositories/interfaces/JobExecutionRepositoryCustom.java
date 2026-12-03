@@ -23,6 +23,8 @@ public interface JobExecutionRepositoryCustom {
      */
     Page<JobExecution> listJobExecutionsForWorkflowExecution(@NotNull UUID workflowExecutionId, @NotNull Pageable pageable);
 
+    List<JobExecution> listJobExecutionsForWorkflowExecution(@NotNull UUID workflowExecutionId);
+
     /**
      * Finds the job execution with the given status that comes first in step order.
      */
