@@ -28,7 +28,7 @@ public class ExecutionEventListener implements MessageListener {
             executionStreamService.dispatch(event);
         } catch (Exception e) {
             // Thrown exceptions would reach the listener container, so a bad message is logged and skipped.
-            log.error("Failed to read execution event: {}", e.getMessage(), e);
+            log.error("Failed to handle execution event: {}", e.getMessage(), e);
         }
     }
 }

@@ -11,6 +11,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,14 +20,15 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Validated
 public class ExecutionStreamService {
-    private final ConcurrentHashMap<UUID, Set<SseEmitter>> emitters;
-    private final ExecutionService executionService;
-    private final ExecutionSettings executionSettings;
     private static final Set<WorkflowExecutionStatus> TERMINAL_RUN_STATUSES = Set.of(
         WorkflowExecutionStatus.COMPLETED,
         WorkflowExecutionStatus.FAILED,
         WorkflowExecutionStatus.CANCELLED
     );
+
+    private final ConcurrentHashMap<UUID, Set<SseEmitter>> emitters;
+    private final ExecutionService executionService;
+    private final ExecutionSettings executionSettings;
 
     public ExecutionStreamService(
         ExecutionService executionService,
@@ -37,12 +39,13 @@ public class ExecutionStreamService {
         this.executionSettings = executionSettings;
     }
 
-    public void subscribe(@NotNull UUID executionId, @NotNull UUID userId) {
-        // Checks if the execution exists and belongs to the user
+    public SseEmitter subscribe(@NotNull UUID executionId, @NotNull UUID userId) {
+        // Checked before registering, so another user's request never gets an emitter.
         executionService.getExecution(executionId, userId);
 
-        SseEmitter emitter = new SseEmitter(executionSettings.streamTimeoutMins() * 60 * 1000L);
+        SseEmitter emitter = new SseEmitter(Duration.ofMinutes(executionSettings.streamTimeoutMins()).toMillis());
 
+        // Registered before the snapshot is read, so no event published in between is missed.
         emitters.compute(executionId, (id, set) -> {
             Set<SseEmitter> current = set == null ? ConcurrentHashMap.newKeySet() : set;
             current.add(emitter);
@@ -56,58 +59,52 @@ public class ExecutionStreamService {
         });
         emitter.onError(e -> remove(executionId, emitter));
 
-        // SEND A SNAPSHOT OF THE CURRENT EXECUTION STATE
-        ExecutionSnapshot snapshot = executionService.getExecutionSnapshot(executionId, userId);
+        ExecutionSnapshot snapshot;
+
+        try {
+            snapshot = executionService.getExecutionSnapshot(executionId, userId);
+        } catch (RuntimeException e) {
+            // The emitter is never returned, so its callbacks would never fire to remove it.
+            remove(executionId, emitter);
+            throw e;
+        }
 
         try {
             emitter.send(SseEmitter.event().name("snapshot").data(snapshot));
-        } catch (IOException e) {
-            log.warn(
-                "Failed to send execution snapshot for execution '{}': {}",
-                executionId, e.getMessage()
-            );
+        } catch (IOException | IllegalStateException e) {
+            log.debug("Failed to send execution snapshot for execution '{}': {}", executionId, e.getMessage());
             remove(executionId, emitter);
+            return emitter;
         }
 
+        if (TERMINAL_RUN_STATUSES.contains(snapshot.execution().status())) {
+            emitter.complete();
+        }
+
+        return emitter;
     }
 
     public void dispatch(ExecutionEvent event) {
         Set<SseEmitter> targets = emitters.get(event.executionId());
 
-        // If there are no subscribers for the execution, it means this instance of the API Gateway is not
-        // responsible for the execution, so we can ignore the event.
+        // Every gateway instance receives every event, and only the one holding the stream sends it.
         if (targets == null) {
-            log.debug("No subscribers for the execution '{}'", event.executionId());
             return;
         }
 
-        log.debug("Dispatching event for execution '{}' to {} subscribers", event.executionId(), targets.size());
-
-        // These are the names the frontend expects to receive in the event stream.
-        // The frontend uses these names to determine how to handle the event.
         String name = event.runStatus() != null ? "run" : "job";
 
-        for(SseEmitter emitter : targets) {
+        for (SseEmitter emitter : targets) {
             try {
                 emitter.send(SseEmitter.event().name(name).data(event));
             } catch (IOException | IllegalStateException e) {
-                // IOExceptions: The connection is closed or broken, like the browser tab was closed or the
-                // network connection was lost.
-                // IllegalStateException: The emitter has already been completed, which can happen if the
-                // client disconnects and the onCompletion callback is called before the send method is called.
-                log.warn(
-                    "Failed to send event to subscriber for execution '{}': {}",
-                    event.executionId(), e.getMessage()
-                );
+                // IOException: the client has disconnected. IllegalStateException: the emitter is already completed.
+                log.debug("Failed to send event to subscriber for execution '{}': {}", event.executionId(), e.getMessage());
                 remove(event.executionId(), emitter);
             }
         }
 
-        if(event.runStatus() != null && TERMINAL_RUN_STATUSES.contains(event.runStatus())) {
-            log.debug(
-                "Execution '{}' has reached a terminal status '{}', removing all subscribers",
-                event.executionId(), event.runStatus()
-            );
+        if (event.runStatus() != null && TERMINAL_RUN_STATUSES.contains(event.runStatus())) {
             targets.forEach(SseEmitter::complete);
         }
     }
