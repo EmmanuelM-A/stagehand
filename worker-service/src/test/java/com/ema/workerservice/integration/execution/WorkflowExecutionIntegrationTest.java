@@ -8,7 +8,9 @@ import com.ema.shared.messaging.JobQueues;
 import com.ema.workerservice.config.settings.StorageSettings;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.steps.handlers.NotifyStepHandler;
+import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.steps.notify.Notification;
+import com.ema.workerservice.steps.notify.RunFailedNotification;
 import com.ema.workerservice.support.AbstractIntegrationTest;
 import com.ema.workerservice.support.ExecutionFixtures;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +35,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 
 class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
     @Autowired
@@ -125,6 +129,23 @@ class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
         assertThat(fixtures.reload(jobs.get(2)).getStatus()).isEqualTo(JobExecutionStatus.PENDING);
         assertThat(fixtures.runFinishedAt(runId)).isNotNull();
         assertThat(receiveDeadLettered()).isEqualTo(ExecutionFixtures.messageFor(jobs.get(1)));
+    }
+
+    @Test
+    void should_email_the_owner_the_failing_step_and_its_real_error_when_the_run_fails() {
+        List<JobExecution> jobs = fixtures.givenRun(StepType.VALIDATE, StepType.TRANSFORM, StepType.NOTIFY);
+        UUID runId = jobs.get(0).getExecutionId();
+        String error = "Operation 1 (filterRows): column 'status' does not exist";
+        doThrow(new StepFailedException(error, "TRANSFORM_FAILED")).when(transformStepHandler).execute(any());
+
+        publish(jobs.get(0));
+
+        awaitRunStatus(runId, WorkflowExecutionStatus.FAILED, Duration.ofSeconds(15));
+        UUID ownerId = fixtures.ownerOf(fixtures.workflowIdOf(runId));
+        Mockito.verify(notifier, timeout(5000)).sendRunFailed(new RunFailedNotification(
+            "user-" + ownerId + "@example.com", "Workflow", runId, StepType.TRANSFORM, 2, error
+        ));
+        Mockito.verify(notifier, never()).send(any());
     }
 
     @Test
