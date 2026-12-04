@@ -102,8 +102,8 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Cache NVD database
-        uses: actions/cache@v4
+      - name: Restore NVD database
+        uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository/org/owasp/dependency-check-data
           key: nvd-${{ github.run_id }}
@@ -112,10 +112,29 @@ jobs:
       - name: Make Maven wrapper executable
         run: chmod +x mvnw
 
-      - name: Run OWASP Dependency-Check
+      # NVD often drops long downloads with 5xx errors, so the update is retried.
+      - name: Update NVD database
+        id: nvd-update
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: ./mvnw -B verify -DskipTests -Pdependency-check
+        run: |
+          for attempt in 1 2 3; do
+            ./mvnw -B -N org.owasp:dependency-check-maven:update-only && exit 0
+            echo "NVD update attempt $attempt failed, retrying in 60s"
+            sleep 60
+          done
+          exit 1
+
+      # Saved straight after the update, so a scan that finds vulnerabilities doesn't lose the download.
+      - name: Save NVD database
+        if: steps.nvd-update.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
+
+      - name: Run OWASP Dependency-Check
+        run: ./mvnw -B verify -DskipTests -Pdependency-check -DautoUpdate=false
 
       - name: Upload dependency-check reports
         if: always()
