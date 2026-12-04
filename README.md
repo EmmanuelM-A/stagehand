@@ -1,235 +1,140 @@
 # Stagehand
 
-## Maven Basics
+> 🚧 **Work in progress.** The backend is functional end to end; the frontend, admin features and deployment are next. See [Status](#status).
 
-Maven runs phases in a fixed order. Asking for a later phase runs every phase before first.
+Stagehand is a backend platform for running multi-step file-processing workflows asynchronously. A user uploads a CSV, defines a workflow as an ordered list of steps (validate, transform, generate a report, notify), and starts a run. The steps execute in the background on a separate worker service, with retries, a dead letter queue for unrecoverable jobs, and live progress pushed to the client over Server-Sent Events.
+
+It's aimed at the kind of work that usually lives in cron jobs and ad-hoc scripts: CSV imports, batch transformations and scheduled reports. In those setups failures are silent and nobody knows a job stalled until someone complains.
+
+## Tech Stack
+
+- **Java 17**, **Spring Boot 4** (Web, Security, Data JPA, AMQP, Data Redis, Mail, Validation)
+- **PostgreSQL 16** with **Flyway** migrations
+- **RabbitMQ** for job queues, with retry/backoff and a dead letter queue
+- **Redis** for distributed job locks and pub/sub of execution events
+- **S3 / MinIO** for uploaded files and generated reports (AWS SDK v2)
+- **JWT** auth (jjwt) with HttpOnly refresh-token cookies
+- **JUnit 5**, **Mockito** and **Testcontainers** for unit, integration and end-to-end tests
+- **GitHub Actions** CI with Checkstyle, SpotBugs + FindSecBugs and OWASP Dependency-Check
+- **Docker Compose** for the local stack, with **Mailpit** for capturing email
+
+## Architecture
 
 ```
-validate → compile → test → package → verify → install
+            ┌──────────────────────┐   job messages   ┌──────────────────────┐
+ client ───►│     api-gateway      │ ───────────────► │    worker-service    │
+   ▲        │ auth · workflows ·   │    RabbitMQ      │ step handlers ·      │
+   │  SSE   │ files · executions   │                  │ retries · DLQ        │
+   └────────│                      │ ◄─────────────── │                      │
+            └──────────┬───────────┘  Redis pub/sub   └──────────┬───────────┘
+                       │              (exec events)              │
+                       └──────────► PostgreSQL · Redis · S3 ◄────┘
 ```
 
-So `install` already includes `compile` and `test`. Running `mvnw clean compile test package install` wastes time, because `install` on its own does all of them.
+The project is a Maven multi-module build:
 
-`clean` sits outside the chain. Deletes the `target/` folder, and nothing else.
-
-### What each phase gives you
-
-| Phase | Result |
+| Module | Responsibility |
 |---|---|
-| `compile` | `.class` files in `target/classes` |
-| `test` | Unit tests run against those classes |
-| `package` | A jar in `target/` |
-| `install` | Jar copied to your local `~/.m2` repository, so other modules see the change |
+| `api-gateway` | REST API: authentication, workflow definitions, file upload/download, starting, cancelling and retrying runs, and the SSE progress stream. Owns the database schema (Flyway). |
+| `worker-service` | Consumes job messages, takes a Redis lock per job, runs the step and records the result, then publishes the next step. Sends emails for NOTIFY steps and failed runs. |
+| `shared` | Contracts used by both services: message types, queue/channel names, step types and their typed configs. |
 
-## Which Command When
+### How a run executes
 
-**Day to day, while writing code**
+1. The gateway creates a `PENDING` job for each step and, after the transaction commits, publishes the first job to RabbitMQ.
+2. A worker consumes it, acquires a Redis lock so no two workers process the same job, and runs the matching step handler.
+3. On success, the worker records the output and publishes the next step. On failure, it retries with exponential backoff. Past the retry limit, the job goes to the dead letter queue, the run is marked `FAILED`, and the owner gets an email.
+4. Every status change is published over Redis pub/sub. Whichever gateway instance holds the client's SSE connection forwards it. A client that connects mid-run first receives a snapshot from Postgres.
 
-```bash
-./mvnw -pl api-gateway test
-```
+### Step types
 
-Compiles and runs tests for one module. Fastest loop.
-
-**After changing a shared module other modules depend on**
-
-```bash
-./mvnw clean install -DskipTests
-```
-
-Downstream modules read the shared module from `~/.m2`, not from your source folder. Skipping the install step leaves them building against the old version.
-
-**Before pushing**
-
-```bash
-./mvnw clean install
-```
-
-Full build with tests, same as CI runs.
-
-**Running the app**
-
-```bash
-docker compose up -d postgres redis rabbitmq minio
-./mvnw -pl api-gateway spring-boot:run -Dspring-boot.run.profiles=dev
-```
-
-Start the services first. Spring fails at startup with connection errors when Postgres is not up yet.
-
-## When to Clean
-
-Skip `clean` most of the time. Maven only recompiles changed files, so leaving `target/` alone saves a lot of waiting.
-
-Add `clean` when:
-
-- You renamed or deleted a class, and stale `.class` files linger in `target/classes`
-- You edited `pom.xml` dependencies or versions
-- You changed anything under `src/main/resources`, and old config keeps loading
-- The error message points at a file path inside `target/` for no clear reason
-- The build behaves in a way the source code does not explain
-
-## Useful Flags
-
-| Flag | Effect |
+| Step | What it does |
 |---|---|
-| `-DskipTests` | Compiles tests, skips running them |
-| `-Dmaven.test.skip=true` | Skips compiling tests too, slightly faster, hides compile errors in test code |
-| `-pl api-gateway` | Build one module |
-| `-pl api-gateway -am` | Build one module plus the modules depends on |
-| `-o` | Offline, no dependency downloads |
-| `-T 1C` | Parallel build, one thread per CPU core |
-| `-q` | Quiet, errors and test failures only |
-| `-X` | Full debug output, use when a build failure makes no sense |
+| `VALIDATE` | Checks required columns, numeric columns and a max row count |
+| `TRANSFORM` | Applies operations in order: `trim`, `renameColumn`, `filterRows`, `selectColumns` |
+| `GENERATE_REPORT` | Groups rows by a column and sums numeric columns into a report file |
+| `NOTIFY` | Emails the workflow owner with a link to the report |
 
-## Tips
+Step configs are typed records validated when a workflow is created, so a bad config is rejected with a 400 instead of failing mid-run.
 
-Use `mvnw`, never a system-installed `mvn`. The wrapper pins the Maven version so every machine builds the same way. On Windows use `mvnw.cmd`, on macOS and Linux use `./mvnw`.
+## API
 
-Run `-DskipTests` freely during development, but never as the last build before a push.
+All endpoints are under `/api/v1`. Everything except register, login and refresh requires a bearer token.
 
-`spring-boot:run` reads compiled classes from `target/classes`. IntelliJ compiles on save into the same folder, so both stay in sync.
-
-A first build downloads the full dependency tree and takes several minutes. Later builds pull from the local cache and finish in seconds.
-
-Speed up a slow full build with parallel mode:
-
-```bash
-./mvnw -T 1C clean install
-```
-
-When one test fails and hides the rest, run the failing class alone:
-
-```bash
-./mvnw -pl api-gateway test -Dtest=UserRepositoryTest
-```
-
-Test failures print to the console, and full reports land in `target/surefire-reports/`.
-
-## Useful Commands
-
-### Clean install
-
-- `./mvnw clean install` / `mvnw.cmd clean install` - Clean, compile, test, and package the whole project.
-- `./mvnw clean install -DskipTests` / `mvnw.cmd clean install -DskipTests` - Same, but skips tests.
-
-### Local services
-
-- `docker compose up -d` - Start the full local stack.
-- `docker compose up -d postgres` - Start only Postgres.
-- `docker compose up -d postgres redis rabbitmq minio` - Start the services used for local development.
-- `docker compose logs -f postgres` - Follow Postgres logs.
-- `docker compose down` - Stop the local stack.
-- `docker compose down -v` - Stop the stack and remove volumes, including the database.
-
-### Application
-
-- `./mvnw -pl api-gateway spring-boot:run -Dspring-boot.run.profiles=dev` / `mvnw.cmd -pl api-gateway spring-boot:run -Dspring-boot.run.profiles=dev` - Run the API gateway with the dev profile.
-- `./mvnw -pl worker-service spring-boot:run` / `mvnw.cmd -pl worker-service spring-boot:run` - Run the worker service.
-
-### Testing
-
-- `./mvnw test` / `mvnw.cmd test` - Run all tests.
-- `./mvnw test -Dtest=UserRepositoryTest` / `mvnw.cmd test -Dtest=UserRepositoryTest` - Run one test class.
-- `./mvnw test -Dtest=UserRepositoryTest#create_user_should_persist_and_assign_id` / `mvnw.cmd test -Dtest=UserRepositoryTest#create_user_should_persist_and_assign_id` - Run one test method.
-- `./mvnw -pl api-gateway test` / `mvnw.cmd -pl api-gateway test` - Run tests for one module.
-- `./mvnw -pl api-gateway -Dtest=UserRepositoryTest test` / `mvnw.cmd -pl api-gateway -Dtest=UserRepositoryTest test` - Run a specific module test.
-- `./mvnw test -pl api-gateway -Dtest="com/ema/apigateway/PACKAGE/**/*Test"` - Runs all test under the package and ITS SUBDIRECTORIES
-- `./mvnw test -pl api-gateway -Dtest="com/ema/apigateway/PACKAGE/*Test"` - Runs only the tests under the package
-
-### Database
-
-- `docker compose up -d postgres` - Start only the database for local testing.
-- `docker compose down -v` - Reset the database by removing the Postgres volume.
-- `./mvnw -pl api-gateway test` / `mvnw.cmd -pl api-gateway test` - Run repository tests against the test database setup.
-
-## Common Problems
-
-**Changes to a shared module have no effect**
-
-Run `./mvnw clean install -DskipTests` at the root. Downstream modules read the installed jar.
-
-**Tests fail on connection errors**
-
-Postgres is down. Run `docker compose up -d postgres` and retry.
-
-**Build fails after a git pull**
-
-Dependencies changed. Run `./mvnw clean install`.
-
-**Old behaviour persists after an edit**
-
-Stale output in `target/`. Add `clean`.
-
-## Reading Spring Boot Errors
-
-### 1. Read the first line
-
-The exception type and message usually contain the whole answer.
-
-```
-Cannot serialize JWS Payload to JSON. Cause: Unable to serialize object of type
-DefaultClaims: Java 8 date/time type `java.time.Instant` not supported by default
-(through reference chain: DefaultClaims["expires_at"])
-```
-
-That names the failing type and the exact field. No stack needed.
-
-### 2. Jump to the last `Caused by`
-
-Spring wraps exceptions in layers. Only the deepest one is real.
-
-```
-UnsatisfiedDependencyException: Error creating bean 'authenticationFilter'
-Caused by: BeanCreationException: ... bean 'jwtService'
-Caused by: BeanInstantiationException: Constructor threw exception
-Caused by: NullPointerException: AuthSettings.accessTokenSecret() is null   ← the bug
-```
-
-Everything above the last one describes the blast radius, not the cause.
-
-### 3. Find your first frame
-
-Scan down the `at` lines until you see your own package.
-
-```
-at io.jsonwebtoken.impl.io.NamedSerializer.doSerialize      ← library
-at io.jsonwebtoken.impl.DefaultJwtBuilder.compact           ← library
-at com.ema.apigateway.auth.services.JwtService:74           ← YOU. Start here.
-at com.ema.apigateway.auth.services.AuthService.login       ← how you got there
-```
-
-Open that file at that line number.
-
-### 4. No frame of yours? It's config, not code
-
-Missing table, unsupported database, missing bean. Look at your yml, pom, or migrations instead.
-
-## Ignore These Frames
-
-| Pattern | What it is |
-|---|---|
-| `jdk.internal.reflect.*`, `Method.invoke` | Reflection plumbing |
-| `$$SpringCGLIB$$`, `org.springframework.aop.*` | Proxy interception |
-| `ReflectiveMethodInvocation.proceed` (repeating) | Interceptor chain |
-| `org.apache.catalina.*`, `org.apache.coyote.*` | Tomcat receiving the request |
-| `... 112 common frames omitted` | Same as the frames above |
-
-Your bug is never in these.
-
-## Two Things Worth Knowing
-
-**Startup failures cascade.** One broken bean fails every bean that depends on it. Fifty errors usually means one problem.
-
-**A new error is progress.** Each fix exposes the next failure down the path. Expect the error to change rather than disappear.
-
-## Real Examples
-
-| Error | First line said | Fix location |
+| Method | Endpoint | Purpose |
 |---|---|---|
-| `missing table [file_metadata]` | Schema does not match entities | Flyway migration |
-| `Unsupported Database: PostgreSQL 16.11` | Flyway lacks a dialect | pom.xml |
-| `pattern must start with a /` | Bad request matcher | AuthConfig line 40 |
-| `No EntityManager with actual transaction` | Missing transaction | Service method |
-| `Instant not supported by default` | Bad JWT claim type | JwtService line 74 |
+| POST | `/auth/register` | Create an account |
+| POST | `/auth/login` | Get an access token (refresh token is set as an HttpOnly cookie) |
+| POST | `/auth/refresh-token` | Exchange the refresh cookie for a new access token |
+| POST | `/auth/logout` | Revoke the refresh token |
+| POST | `/workflows` | Create a workflow with its steps |
+| GET | `/workflows` | List your workflows (paged) |
+| GET | `/workflows/{id}` | Get a workflow |
+| GET | `/workflows/{id}/steps` | Get a workflow's steps |
+| PATCH | `/workflows/{id}` | Rename a workflow |
+| PATCH | `/workflows/{id}/steps` | Update a workflow's steps |
+| DELETE | `/workflows/{id}` | Delete a workflow |
+| POST | `/workflows/{id}/executions` | Start a run, optionally with an input file |
+| GET | `/workflows/{id}/executions` | Run history for a workflow |
+| GET | `/executions/{id}` | Run status |
+| GET | `/executions/{id}/jobs` | Per-step job status |
+| GET | `/executions/{id}/stream` | Live progress (Server-Sent Events) |
+| POST | `/executions/{id}/cancel` | Cancel a run |
+| POST | `/executions/{id}/retry` | Retry a failed run from the failed step |
+| POST | `/files` | Upload a file (multipart) |
+| GET | `/files` | List your files |
+| GET | `/files/{id}` | File metadata |
+| GET | `/files/{id}/download` | Presigned download URL |
 
-Every one was solvable from the first line plus one line number.
+Responses use one shape: `data` on success, `error` (with `code` and `message`) on failure.
+
+## Running Locally
+
+**Prerequisites:** JDK 17+, Docker.
+
+1. Start the backing services:
+
+   ```bash
+   docker compose up -d
+   ```
+
+2. Create the `stagehand-files` bucket in the MinIO console at http://localhost:9001 (login `stagehand` / `stagehand123`).
+
+3. Copy `.env.example` to `.env` and set `ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` (at least 32 characters each, e.g. `openssl rand -base64 32`). The gateway reads `.env` from its working directory. The AWS SDK reads `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from real environment variables, so export those in your shell or run configuration.
+
+4. Build, then start both services:
+
+   ```bash
+   ./mvnw clean install -DskipTests
+   ./mvnw -pl api-gateway spring-boot:run
+   ./mvnw -pl worker-service spring-boot:run
+   ```
+
+The API runs on http://localhost:8080. Emails sent by the worker show up in Mailpit at http://localhost:8025, and the RabbitMQ management UI is at http://localhost:15672.
+
+## Testing
+
+```bash
+./mvnw test -Punit-tests          # fast, no Docker needed
+./mvnw test -Pintegration-tests   # Testcontainers: Postgres, RabbitMQ, Redis, MinIO
+./mvnw test -Pe2e-tests           # full HTTP flows against real containers
+```
+
+CI runs the build, static analysis and unit tests on every push. Integration and end-to-end tests run on `main` and on pull requests into it.
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for day-to-day build commands and troubleshooting notes.
+
+## Status
+
+- [x] Project setup, CI and local Docker stack
+- [x] Database schema and migrations
+- [x] Authentication (JWT access tokens, rotating refresh tokens with reuse detection)
+- [x] Workflow definitions with typed, validated step configs
+- [x] Queue and worker setup: retries, backoff, DLQ, distributed locks
+- [x] Execution engine: start, cancel, retry, history
+- [x] File storage and the data step handlers
+- [x] Live progress over SSE, and email notifications
+- [ ] Frontend (React / Next.js)
+- [ ] Admin endpoints and rate limiting
+- [ ] Full-journey test coverage
+- [ ] Dockerfiles and deployment
