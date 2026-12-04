@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <suppress>
+        <notes>
+            CVE-2025-7962 affects Angus Mail before 2.0.4. The angus_mail CPE is wrongly matched to angus-activation,
+            a separate library. The worker uses angus-mail 2.0.5.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.eclipse\.angus/angus-activation@.*$</packageUrl>
+        <cpe>cpe:/a:eclipse:angus_mail</cpe>
+    </suppress>
+    <suppress>
+        <notes>
+            CVE-2025-15104 affects the Nu Html Checker (validator.nu). Its generic validator:validator CPE is wrongly
+            matched to Hibernate Validator.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.hibernate\.validator/hibernate-validator@.*$</packageUrl>
+        <cpe>cpe:/a:validator:validator</cpe>
+    </suppress>
+</suppressions>

@@ -44,7 +44,9 @@ public abstract class AbstractIntegrationTest extends AbstractPostgresTest {
     static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7"))
         .withExposedPorts(6379);
 
-    static final MinIOContainer MINIO = new MinIOContainer(DockerImageName.parse("minio/minio"));
+    static final MinIOContainer MINIO = new MinIOContainer(
+        DockerImageName.parse("bitnamilegacy/minio:2025.7.23-debian-12-r5").asCompatibleSubstituteFor("minio/minio"))
+        .withCommand("server", "--console-address", ":9001", "/bitnami/minio/data");
 
     static {
         RABBIT.start();

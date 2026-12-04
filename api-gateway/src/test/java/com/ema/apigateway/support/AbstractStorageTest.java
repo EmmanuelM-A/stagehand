@@ -19,7 +19,9 @@ import java.net.URI;
 public abstract class AbstractStorageTest extends AbstractPostgresTest {
     protected static final String BUCKET = "stagehand-files-test";
 
-    static final MinIOContainer MINIO = new MinIOContainer(DockerImageName.parse("minio/minio"));
+    static final MinIOContainer MINIO = new MinIOContainer(
+        DockerImageName.parse("bitnamilegacy/minio:2025.7.23-debian-12-r5").asCompatibleSubstituteFor("minio/minio"))
+        .withCommand("server", "--console-address", ":9001", "/bitnami/minio/data");
 
     static {
         MINIO.start();
