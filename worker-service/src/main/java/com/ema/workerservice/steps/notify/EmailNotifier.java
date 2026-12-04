@@ -26,8 +26,8 @@ public class EmailNotifier implements Notifier {
 
     @Override
     public void sendRunFailed(RunFailedNotification notification) {
-        if(notificationSettings.from().isEmpty()) {
-            throw new RuntimeException(
+        if (notificationSettings.from() == null || notificationSettings.from().isBlank()) {
+            throw new IllegalStateException(
                 "Notification 'from' email address is not configured. " +
                     "Please set the 'NOTIFICATIONS_FROM' environment variable."
             );

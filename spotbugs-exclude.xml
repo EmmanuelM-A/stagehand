@@ -10,4 +10,10 @@
         <Class name="~com\.ema\..*\.(services|controllers)\..*"/>
         <Method name="&lt;init&gt;"/>
     </Match>
+
+    <!-- Email bodies use \n so line endings don't depend on the OS that built them; mail transport normalises them. -->
+    <Match>
+        <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+        <Class name="com.ema.workerservice.steps.notify.EmailNotifier"/>
+    </Match>
 </FindBugsFilter>
