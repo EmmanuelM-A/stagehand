@@ -6,6 +6,7 @@ public record MarkJobFailure(
     boolean wasFailureMarked,
     UUID workflowExecutionId,
     UUID stepId,
-    boolean runFailed
+    boolean runFailed,
+    String lastErrorMessage
 ) {
 }

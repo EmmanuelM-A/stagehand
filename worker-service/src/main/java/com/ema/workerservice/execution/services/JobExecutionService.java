@@ -138,15 +138,29 @@ public class JobExecutionService {
             Optional<JobExecution> jobExecution = jobExecutionRepository.findJobExecutionById(jobExecutionId);
 
             if (jobExecution.isEmpty()) {
-                return new MarkJobFailure(false, null, null, false);
+                return new MarkJobFailure(
+                    false,
+                    null,
+                    null,
+                    false,
+                    null
+                );
             }
+
+            String lastErrorMessage = jobExecution.get().getLastError();
 
             if (FINISHED_STATUSES.contains(jobExecution.get().getStatus())) {
                 log.warn(
                     "Job '{}' is already {}, skipping",
                     jobExecutionId, jobExecution.get().getStatus()
                 );
-                return new MarkJobFailure(false, null, null, false);
+                return new MarkJobFailure(
+                    false,
+                    null,
+                    null,
+                    false,
+                    lastErrorMessage
+                );
             }
 
             jobExecutionRepository.updateJobExecution(
@@ -162,7 +176,11 @@ public class JobExecutionService {
             }
 
             return new MarkJobFailure(
-                true, jobExecution.get().getExecutionId(), jobExecution.get().getStepId(), runFailed
+                true,
+                jobExecution.get().getExecutionId(),
+                jobExecution.get().getStepId(),
+                runFailed,
+                lastErrorMessage
             );
         });
 
