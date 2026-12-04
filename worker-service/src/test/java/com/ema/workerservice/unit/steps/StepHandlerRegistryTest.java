@@ -7,12 +7,14 @@ import com.ema.workerservice.steps.handlers.StepHandler;
 import com.ema.workerservice.steps.handlers.StepHandlerRegistry;
 import com.ema.workerservice.steps.handlers.TransformStepHandler;
 import com.ema.workerservice.steps.handlers.ValidateStepHandler;
+import com.ema.workerservice.steps.notify.Notifier;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 class StepHandlerRegistryTest {
     @Test
@@ -21,7 +23,7 @@ class StepHandlerRegistryTest {
             new ValidateStepHandler(null, null, null),
             new TransformStepHandler(null, null, null),
             new GenerateReportStepHandler(null, null, null, null, null, null),
-            new NotifyStepHandler(notification -> { })
+            new NotifyStepHandler(mock(Notifier.class), null, null)
         );
 
         StepHandlerRegistry registry = new StepHandlerRegistry(handlers);

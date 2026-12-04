@@ -5,6 +5,7 @@ import com.ema.workerservice.execution.services.JobExecutionService;
 import com.ema.workerservice.steps.handlers.TransformStepHandler;
 import com.ema.workerservice.steps.handlers.ValidateStepHandler;
 import com.ema.workerservice.steps.notify.Notifier;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.ActiveProfiles;
@@ -21,6 +22,9 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 
 import java.net.URI;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
 
 /**
  * Base for tests against real RabbitMQ, Redis and MinIO containers, started once per run and shared by every
@@ -81,4 +85,11 @@ public abstract class AbstractIntegrationTest extends AbstractPostgresTest {
 
     @MockitoSpyBean
     protected Notifier notifier;
+
+    // The real EmailNotifier would try to reach an SMTP server that isn't running in tests.
+    @BeforeEach
+    void stubNotifier() {
+        doNothing().when(notifier).send(any());
+        doNothing().when(notifier).sendRunFailed(any());
+    }
 }

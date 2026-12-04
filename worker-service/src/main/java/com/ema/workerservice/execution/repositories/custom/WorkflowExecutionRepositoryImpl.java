@@ -99,7 +99,8 @@ public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionReposit
                     Tuple.class
                 )
                 .setParameter("workflowExecutionId", workflowExecutionId)
-                .getResultStream()
+                .getResultList()
+                .stream()
                 .findFirst()
                 .map(result -> {
                     Tuple row = (Tuple) result;

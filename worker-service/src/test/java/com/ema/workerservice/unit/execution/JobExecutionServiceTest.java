@@ -19,6 +19,7 @@ import com.ema.workerservice.steps.domain.StepContext;
 import com.ema.workerservice.steps.entities.WorkflowStep;
 import com.ema.workerservice.steps.handlers.StepHandler;
 import com.ema.workerservice.steps.handlers.StepHandlerRegistry;
+import com.ema.workerservice.steps.notify.Notifier;
 import com.ema.workerservice.steps.repositories.WorkflowStepRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,6 +81,9 @@ class JobExecutionServiceTest {
     @Mock
     private ExecutionEventPublisher executionEventPublisher;
 
+    @Mock
+    private Notifier notifier;
+
     private JobExecutionService jobExecutionService;
 
     @BeforeEach
@@ -95,7 +99,8 @@ class JobExecutionServiceTest {
             jobPublisher,
             new TransactionTemplate(transactionManager),
             JsonMapper.builder().build(),
-            executionEventPublisher
+            executionEventPublisher,
+            notifier
         );
     }
 
@@ -288,7 +293,8 @@ class JobExecutionServiceTest {
 
     @Test
     void should_mark_the_job_and_its_run_failed() {
-        givenJobExecution(JobExecutionStatus.RUNNING, 5);
+        JobExecution jobExecution = givenJobExecution(JobExecutionStatus.RUNNING, 5);
+        when(jobExecutionRepository.updateJobExecution(any(), any())).thenReturn(jobExecution);
 
         jobExecutionService.markFailed(jobExecutionId);
 
@@ -310,7 +316,7 @@ class JobExecutionServiceTest {
         verify(workflowExecutionRepository, never()).transitionStatus(any(), any(), any());
     }
 
-    private void givenJobExecution(JobExecutionStatus status, int attemptCount) {
+    private JobExecution givenJobExecution(JobExecutionStatus status, int attemptCount) {
         JobExecution jobExecution = mock(JobExecution.class, withSettings().strictness(Strictness.LENIENT));
         when(jobExecution.getId()).thenReturn(jobExecutionId);
         when(jobExecution.getExecutionId()).thenReturn(workflowExecutionId);
@@ -318,6 +324,7 @@ class JobExecutionServiceTest {
         when(jobExecution.getStatus()).thenReturn(status);
         when(jobExecution.getAttemptCount()).thenReturn(attemptCount);
         when(jobExecutionRepository.findJobExecutionById(jobExecutionId)).thenReturn(Optional.of(jobExecution));
+        return jobExecution;
     }
 
     private void givenWorkflowExecution(WorkflowExecutionStatus status) {

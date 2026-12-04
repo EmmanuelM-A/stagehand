@@ -81,8 +81,9 @@ class WorkflowExecutionIntegrationTest extends AbstractIntegrationTest {
         assertThat(finished.get(1).getStartedAt()).isAfterOrEqualTo(finished.get(0).getFinishedAt());
         assertThat(finished.get(2).getStartedAt()).isAfterOrEqualTo(finished.get(1).getFinishedAt());
         assertThat(fixtures.runFinishedAt(runId)).isNotNull();
+        UUID ownerId = fixtures.ownerOf(fixtures.workflowIdOf(runId));
         Mockito.verify(notifier).send(new Notification(
-            fixtures.workflowIdOf(runId), runId, NotifyStepHandler.DEFAULT_MESSAGE
+            "user-" + ownerId + "@example.com", "Workflow", runId, NotifyStepHandler.DEFAULT_MESSAGE, null
         ));
     }
 
