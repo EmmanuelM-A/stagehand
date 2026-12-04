@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: worker-service
+  profiles:
+    active: dev
+
+  rabbitmq:
+    listener:
+      simple:
+        prefetch: 1
+        retry:
+          enabled: true
+          # The waits (2s, 4s, 8s, 16s, 30s) must add up to more than app.worker.lock-ttl.
+          max-retries: 5
+          initial-interval: 2000ms
+          multiplier: 2
+          max-interval: 30000ms
+        default-requeue-rejected: false
+
+app:
+  worker:
+    lock-ttl: 30s

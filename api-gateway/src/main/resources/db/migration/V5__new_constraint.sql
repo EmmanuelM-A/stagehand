@@ -1,0 +1,2 @@
+-- V5 intentionally does nothing.
+-- users.email is already UNIQUE from V1.

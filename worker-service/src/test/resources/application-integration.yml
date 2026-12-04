@@ -1,0 +1,40 @@
+spring:
+  # The URL and credentials come from the Postgres container; Flyway applies the gateway's migrations
+  # and Hibernate validates the worker's entities against the result.
+  datasource:
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+  mail:
+    host: localhost
+    port: 1025
+
+  rabbitmq:
+    listener:
+      simple:
+        # Two consumers in one JVM stand in for two workers sharing the queue and the Redis lock.
+        concurrency: 2
+        retry:
+          # The waits (0.2s, 0.4s, 0.8s, 1.6s, 2s) add up to 5s, longer than the 3s stale lock in the tests.
+          initial-interval: 200ms
+          max-interval: 2000ms
+
+app:
+  storage:
+    endpoint: http://localhost:9000
+    region: us-east-1
+    bucket: stagehand-files-test
+
+  worker:
+    lock-ttl: 10s
+
+  notifications:
+    from: notifications@stagehand.test
+    gateway-base-url: http://localhost:8080

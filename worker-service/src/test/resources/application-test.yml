@@ -1,0 +1,50 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.amqp.autoconfigure.RabbitAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+
+  # The URL and credentials come from the Postgres container; Flyway applies the gateway's migrations
+  # and Hibernate validates the worker's entities against the result.
+  datasource:
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+  mail:
+    host: localhost
+    port: 1025
+
+app:
+  storage:
+    endpoint: http://localhost:9000
+    region: us-east-1
+    bucket: stagehand-files-test
+
+  worker:
+    lock-ttl: 30s
+
+  server:
+    refresh-cookie-name: stagehand_refresh_token
+
+  auth:
+    cookie-path: /api/v1/auth
+    same-site-policy: Strict
+    access-token-secret: gJ0QdXOxKuXAjJS4G9o62bPrTk4XyG3AQLJMxLV/gLw=
+    refresh-token-secret: qNBL3Eg8TtMLfBror5Z1rVZQq1GwzcnSpzdrRcM+hEM=
+    access-token-expiry-mins: 15
+    refresh-token-expiry-days: 7
+
+  repository:
+    bulk-insertion-batch-size: 50
+    bulk-update-batch-size: 50
+
+  notifications:
+    from: notifications@stagehand.test
+    gateway-base-url: http://localhost:8080

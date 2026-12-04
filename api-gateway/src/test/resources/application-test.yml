@@ -1,0 +1,43 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.amqp.autoconfigure.RabbitAutoConfiguration
+
+  # The URL and credentials come from the Postgres container started by AbstractPostgresTest. Flyway applies
+  # the real migrations and Hibernate validates the entities against them.
+  datasource:
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+app:
+  core:
+    env: ${ENV:development}
+
+  auth:
+    cookie-path: ${COOKIE_PATH:/api/v1/auth}
+    refresh-cookie-name: ${REFRESH_TOKEN_NAME:stagehand_refresh_token}
+    same-site-policy: ${SAME_SITE_POLICY:Strict}
+    access-token-secret: ${ACCESS_TOKEN_SECRET:gJ0QdXOxKuXAjJS4G9o62bPrTk4XyG3AQLJMxLV/gLw=}
+    refresh-token-secret: ${REFRESH_TOKEN_SECRET:qNBL3Eg8TtMLfBror5Z1rVZQq1GwzcnSpzdrRcM+hEM=}
+    access-token-expiry-mins: ${ACCESS_TOKEN_EXPIRY_MINS:15}
+    refresh-token-expiry-days: ${REFRESH_TOKEN_EXPIRY_DAYS:7}
+
+  repository:
+    bulk-insertion-batch-size: ${BULK_INSERTION_BATCH_SIZE:50}
+    bulk-update-batch-size: ${BULK_UPDATE_BATCH_SIZE:50}
+
+  storage:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    region: ${AWS_REGION:us-east-1}
+    bucket: ${S3_BUCKET:stagehand-files}
+    download-url-expiry-mins: ${S3_DOWNLOAD_URL_EXPIRY_MINS:15}
+
+  executions:
+    stream-timeout-mins: ${EXECUTION_STREAM_TIMEOUT_MINS:30}
