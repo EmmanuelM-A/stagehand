@@ -120,7 +120,13 @@ The API runs on http://localhost:8080. Emails sent by the worker show up in Mail
 ./mvnw test -Pe2e-tests           # full HTTP flows against real containers
 ```
 
-CI runs the build, static analysis and unit tests on every push. Integration and end-to-end tests run on `main` and on pull requests into it.
+CI runs the build, static analysis and unit tests on every push. Integration tests, end-to-end tests and the OWASP dependency scan run on `main` and on pull requests into it.
+
+To run the dependency scan locally, set an [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) in `NVD_API_KEY`, then:
+
+```bash
+./mvnw verify -DskipTests -Pdependency-check
+```
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for day-to-day build commands and troubleshooting notes.
 
