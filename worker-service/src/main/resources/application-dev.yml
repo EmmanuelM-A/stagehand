@@ -15,9 +15,17 @@ spring:
     redis:
       host: localhost
       port: 6379
+  mail:
+    host: localhost
+    port: 1025
+    username: stagehand
+    password: stagehand
 
 app:
   storage:
     endpoint: ${S3_ENDPOINT:http://localhost:9000}
     region: ${AWS_REGION:us-east-1}
     bucket: ${S3_BUCKET:stagehand-files}
+
+  notifications:
+    from: ${NOTIFICATIONS_FROM:notifications@stagehand.com}

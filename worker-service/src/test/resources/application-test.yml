@@ -40,3 +40,6 @@ app:
   repository:
     bulk-insertion-batch-size: 50
     bulk-update-batch-size: 50
+
+  notifications:
+    from: ${NOTIFICATIONS_FROM:notifications@stagehand.com}
