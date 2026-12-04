@@ -2,10 +2,12 @@ package com.ema.workerservice.execution.repositories.custom;
 
 import com.ema.shared.execution.WorkflowExecutionStatus;
 import com.ema.workerservice.exceptions.DatabaseException;
+import com.ema.workerservice.execution.dto.WorkflowExecutionDetails;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
 import com.ema.workerservice.execution.repositories.interfaces.WorkflowExecutionRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Tuple;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -80,6 +82,36 @@ public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionReposit
             throw new DatabaseException(
                 "An error occurred whilst setting the report file for the workflow execution",
                 "WORKFLOW_EXECUTION_UPDATE_ERROR",
+                e
+            );
+        }
+    }
+
+    @Override
+    public Optional<WorkflowExecutionDetails> findRunOwner(UUID workflowExecutionId) {
+        try {
+            Tuple row = (Tuple) entityManager.createNativeQuery(
+                    "SELECT u.id AS owner_id, u.email AS owner_email, w.name AS workflow_name " +
+                        "FROM workflow_executions we " +
+                        "JOIN workflows w ON w.id = we.workflow_id " +
+                        "JOIN users u ON u.id = w.user_id " +
+                        "WHERE we.id = :workflowExecutionId",
+                    Tuple.class
+                )
+                .setParameter("workflowExecutionId", workflowExecutionId)
+                .getSingleResult();
+
+            return Optional.of(
+                new WorkflowExecutionDetails(
+                    row.get("owner_id", UUID.class),
+                    row.get("owner_email", String.class),
+                    row.get("workflow_name", String.class)
+                )
+            );
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst retrieving the details of the workflow execution",
+                "WORKFLOW_EXECUTION_DETAILS_RETRIEVE_ERROR",
                 e
             );
         }

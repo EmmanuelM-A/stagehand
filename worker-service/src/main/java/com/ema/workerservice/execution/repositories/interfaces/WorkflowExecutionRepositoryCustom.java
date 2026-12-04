@@ -1,6 +1,7 @@
 package com.ema.workerservice.execution.repositories.interfaces;
 
 import com.ema.shared.execution.WorkflowExecutionStatus;
+import com.ema.workerservice.execution.dto.WorkflowExecutionDetails;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
 
 import java.util.Optional;
@@ -18,4 +19,6 @@ public interface WorkflowExecutionRepositoryCustom {
     boolean transitionStatus(UUID workflowExecutionId, WorkflowExecutionStatus from, WorkflowExecutionStatus to);
 
     void setReportFile(UUID workflowExecutionId, UUID reportFileId);
+
+    Optional<WorkflowExecutionDetails> findRunOwner(UUID workflowExecutionId);
 }
