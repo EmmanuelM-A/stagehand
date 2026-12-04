@@ -40,6 +40,13 @@ services:
     volumes:
       - minio_data:/data
 
+  smtp:
+    image: axllent/mailpit
+    container_name: stagehand-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   postgres_data:
   minio_data:
