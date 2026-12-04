@@ -70,6 +70,11 @@ public class ExecutionStreamService {
             }
         }
 
+        if (snapshot == null) {
+            emitter.completeWithError(new IllegalStateException("Failed to retrieve execution snapshot"));
+            return emitter;
+        }
+
         try {
             emitter.send(SseEmitter.event().name("snapshot").data(snapshot));
         } catch (IOException | IllegalStateException e) {
