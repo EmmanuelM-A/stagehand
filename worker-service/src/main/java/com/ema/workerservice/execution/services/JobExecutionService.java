@@ -11,6 +11,7 @@ import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.execution.dto.MarkJobFailure;
 import com.ema.workerservice.execution.dto.NextJobMessage;
 import com.ema.workerservice.execution.dto.UpdateJobExecution;
+import com.ema.workerservice.execution.dto.WorkflowExecutionDetails;
 import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
 import com.ema.workerservice.execution.messaging.ExecutionEventPublisher;
@@ -21,6 +22,8 @@ import com.ema.workerservice.steps.domain.StepContext;
 import com.ema.workerservice.steps.entities.WorkflowStep;
 import com.ema.workerservice.steps.handlers.StepHandler;
 import com.ema.workerservice.steps.handlers.StepHandlerRegistry;
+import com.ema.workerservice.steps.notify.Notifier;
+import com.ema.workerservice.steps.notify.RunFailedNotification;
 import com.ema.workerservice.steps.repositories.WorkflowStepRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +54,7 @@ public class JobExecutionService {
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
     private final ExecutionEventPublisher executionEventPublisher;
+    private final Notifier notifier;
 
     public void process(JobMessage message) {
         UUID jobExecutionId = message.jobExecutionId();
@@ -194,6 +198,31 @@ public class JobExecutionService {
             executionEventPublisher.publish(ExecutionEvent.run(
                 failure.workflowExecutionId(), WorkflowExecutionStatus.FAILED
             ));
+
+            // The run is already FAILED, so a lookup or mail error must not reach the consumer and trigger a retry.
+            try {
+                WorkflowExecutionDetails details = workflowExecutionRepository.findRunOwner(
+                    failure.workflowExecutionId()
+                ).orElseThrow(() -> new NotFoundException(
+                    "The workflow execution does not exist", "WORKFLOW_EXECUTION_NOT_FOUND"
+                ));
+
+                WorkflowStep failedStep = findWorkflowStepOrThrow(failure.stepId());
+
+                notifier.sendRunFailed(new RunFailedNotification(
+                    details.ownerEmail(),
+                    details.workflowName(),
+                    failure.workflowExecutionId(),
+                    failedStep.getStepType(),
+                    failedStep.getStepOrder(),
+                    failure.lastErrorMessage()
+                ));
+            } catch (Exception e) {
+                log.error(
+                    "Failed to send run failed notification for workflow execution '{}'",
+                    failure.workflowExecutionId(), e
+                );
+            }
         }
     }
 
