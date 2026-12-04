@@ -1,6 +1,5 @@
 package com.ema.workerservice.steps.notify;
 
-import java.util.Optional;
 import java.util.UUID;
 
 public record Notification(
@@ -8,6 +7,6 @@ public record Notification(
     String workflowName,
     UUID executionId,
     String stepMessage,
-    Optional<String> reportLink
+    String reportLink
 ) {
 }

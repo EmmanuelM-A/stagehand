@@ -12,7 +12,6 @@ public class EmailNotifier implements Notifier {
     private final JavaMailSender mailSender;
     private final NotificationSettings notificationSettings;
 
-
     @Override
     public void send(Notification notification) {
         SimpleMailMessage message = new SimpleMailMessage();
@@ -27,6 +26,13 @@ public class EmailNotifier implements Notifier {
 
     @Override
     public void sendRunFailed(RunFailedNotification notification) {
+        if(notificationSettings.from().isEmpty()) {
+            throw new RuntimeException(
+                "Notification 'from' email address is not configured. " +
+                    "Please set the 'NOTIFICATIONS_FROM' environment variable."
+            );
+        }
+
         SimpleMailMessage message = new SimpleMailMessage();
 
         message.setFrom(notificationSettings.from());
@@ -53,14 +59,10 @@ public class EmailNotifier implements Notifier {
             """,
             notification.workflowName(),
             notification.executionId(),
-            RunFailedNotification.stepName(notification.stepOrder(), notification.stepType()),
-            notification.lastError()
+            notification.stepName(),
+            notification.lastError() == null ? "No error details available" : notification.lastError()
         );
     }
-
-    // NOTE: I could make it so the 'Your Workflow Service' part is configurable, but I think it's fine to leave it as
-    // NOTE: is for now. If we want to make it configurable, we can add a new property in the NotificationSettings
-    // NOTE: class and use it here.
 
     private String buildNotificationBody(Notification notification) {
         return String.format(
@@ -78,7 +80,7 @@ public class EmailNotifier implements Notifier {
             notification.workflowName(),
             notification.executionId(),
             notification.stepMessage(),
-            notification.reportLink().orElse("No report link available")
+            notification.reportLink() == null ? "No report available" : notification.reportLink()
         );
     }
 }

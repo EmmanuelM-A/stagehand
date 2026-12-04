@@ -12,7 +12,7 @@ public record RunFailedNotification(
     int stepOrder,
     String lastError
 ) {
-    public static String stepName(int stepOrder, StepType stepType) {
+    public String stepName() {
         return String.format("Step %d (%s)", stepOrder, stepType.name());
     }
 }

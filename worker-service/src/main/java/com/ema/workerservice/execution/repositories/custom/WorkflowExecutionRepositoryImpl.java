@@ -90,7 +90,7 @@ public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionReposit
     @Override
     public Optional<WorkflowExecutionDetails> findRunOwner(UUID workflowExecutionId) {
         try {
-            Tuple row = (Tuple) entityManager.createNativeQuery(
+            return entityManager.createNativeQuery(
                     "SELECT u.id AS owner_id, u.email AS owner_email, w.name AS workflow_name " +
                         "FROM workflow_executions we " +
                         "JOIN workflows w ON w.id = we.workflow_id " +
@@ -99,15 +99,17 @@ public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionReposit
                     Tuple.class
                 )
                 .setParameter("workflowExecutionId", workflowExecutionId)
-                .getSingleResult();
+                .getResultStream()
+                .findFirst()
+                .map(result -> {
+                    Tuple row = (Tuple) result;
 
-            return Optional.of(
-                new WorkflowExecutionDetails(
-                    row.get("owner_id", UUID.class),
-                    row.get("owner_email", String.class),
-                    row.get("workflow_name", String.class)
-                )
-            );
+                    return new WorkflowExecutionDetails(
+                        row.get("owner_id", UUID.class),
+                        row.get("owner_email", String.class),
+                        row.get("workflow_name", String.class)
+                    );
+                });
         } catch (Exception e) {
             throw new DatabaseException(
                 "An error occurred whilst retrieving the details of the workflow execution",

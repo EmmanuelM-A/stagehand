@@ -147,8 +147,6 @@ public class JobExecutionService {
                 );
             }
 
-            String lastErrorMessage = jobExecution.get().getLastError();
-
             if (FINISHED_STATUSES.contains(jobExecution.get().getStatus())) {
                 log.warn(
                     "Job '{}' is already {}, skipping",
@@ -159,11 +157,11 @@ public class JobExecutionService {
                     null,
                     null,
                     false,
-                    lastErrorMessage
+                    null
                 );
             }
 
-            jobExecutionRepository.updateJobExecution(
+            JobExecution failed = jobExecutionRepository.updateJobExecution(
                 jobExecutionId, new UpdateJobExecution(JobExecutionStatus.FAILED, null, lastError)
             );
 
@@ -180,7 +178,7 @@ public class JobExecutionService {
                 jobExecution.get().getExecutionId(),
                 jobExecution.get().getStepId(),
                 runFailed,
-                lastErrorMessage
+                failed.getLastError()
             );
         });
 
