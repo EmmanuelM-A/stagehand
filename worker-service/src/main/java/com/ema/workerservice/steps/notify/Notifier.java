@@ -6,4 +6,6 @@ package com.ema.workerservice.steps.notify;
  */
 public interface Notifier {
     void send(Notification notification);
+
+    void sendRunFailed(RunFailedNotification notification);
 }
