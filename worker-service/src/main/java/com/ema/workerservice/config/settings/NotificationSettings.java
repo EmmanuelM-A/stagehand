@@ -4,5 +4,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app.notifications")
 public record NotificationSettings(
-    String from
+    String from,
+    String gatewayBaseUrl
 ) {}
