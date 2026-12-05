@@ -78,12 +78,7 @@ public class AuthService {
 
         log.debug("Registration successful for the user '{}'", savedUser.getEmail());
 
-        return new ViewableUser(
-            savedUser.getId(),
-            savedUser.getEmail(),
-            savedUser.getRole(),
-            savedUser.getCreatedAt()
-        );
+        return ViewableUser.toViewable(savedUser);
     }
 
     @Transactional
@@ -112,12 +107,7 @@ public class AuthService {
         log.debug("Login successful for the user '{}'", dbUser.getEmail());
 
         return new ResultOfLogin(
-            new ViewableUser(
-                dbUser.getId(),
-                dbUser.getEmail(),
-                dbUser.getRole(),
-                dbUser.getCreatedAt()
-            ),
+            ViewableUser.toViewable(dbUser),
             tokens.accessToken(),
             tokens.refreshToken()
         );
@@ -145,7 +135,7 @@ public class AuthService {
             .orElseThrow(() -> new UnauthorizedException(
                 "The user is not authorized to perform this action",
                 "USER_NOT_FOUND"
-            )); // TODO: Update tests to ensure this is covered
+            ));
 
         if(!storedToken.getUserId().equals(userId)) {
             log.warn(
@@ -223,6 +213,16 @@ public class AuthService {
         log.debug("New access and refresh tokens issued for the user '{}'", userId);
 
         return refreshedTokens;
+    }
+
+    public ViewableUser getCurrentUser(@NotNull UUID userId) {
+        User user = userRepository.findUserById(userId)
+            .orElseThrow(() -> new UnauthorizedException(
+                "The user is not authorized to perform this action",
+                "USER_NOT_FOUND"
+            ));
+
+        return ViewableUser.toViewable(user);
     }
 
     /**

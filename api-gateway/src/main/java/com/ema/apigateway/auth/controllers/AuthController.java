@@ -122,6 +122,19 @@ public class AuthController {
         );
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<SuccessResponse<ViewableUser>> getMe(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser
+    ) {
+        ViewableUser currentUser = authService.getCurrentUser(authenticatedUser.userId());
+
+        return ApiResponse.success(
+            HttpStatus.OK,
+            "Current user retrieved successfully",
+            currentUser
+        );
+    }
+
     private CookieConfig refreshCookieConfig() {
         return CookieConfig.createHttpOnlySecureConfig(
             authSettings.cookiePath(),

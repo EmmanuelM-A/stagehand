@@ -67,6 +67,7 @@ All endpoints are under `/api/v1`. Everything except register, login and refresh
 | POST | `/auth/login` | Get an access token (refresh token is set as an HttpOnly cookie) |
 | POST | `/auth/refresh-token` | Exchange the refresh cookie for a new access token |
 | POST | `/auth/logout` | Revoke the refresh token |
+| GET | `/auth/me` | Get the logged-in user |
 | POST | `/workflows` | Create a workflow with its steps |
 | GET | `/workflows` | List your workflows (paged) |
 | GET | `/workflows/{id}` | Get a workflow |

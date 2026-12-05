@@ -843,6 +843,57 @@ class AuthServiceTest extends AbstractPostgresTest {
         }
     }
 
+    ///////////////////////////////////////////// CURRENT USER /////////////////////////////////////////////
+
+    @Test
+    void get_current_user_should_return_the_same_user_details_as_login() {
+        ResultOfLogin session = givenLoggedInUser("current-user@example.com");
+
+        ViewableUser currentUser = authService.getCurrentUser(session.user().id());
+
+        assertThat(currentUser).isEqualTo(session.user());
+        assertThat(currentUser.email()).isEqualTo("current-user@example.com");
+        assertThat(currentUser.role()).isEqualTo(UserRole.USER);
+        assertThat(currentUser.createdAt()).isNotNull();
+    }
+
+    @Test
+    void get_current_user_should_return_the_requested_user_only() {
+        ViewableUser userA = givenRegisteredUser("current-user-a@example.com");
+        ViewableUser userB = givenRegisteredUser("current-user-b@example.com");
+
+        assertThat(authService.getCurrentUser(userA.id()).id()).isEqualTo(userA.id());
+        assertThat(authService.getCurrentUser(userB.id()).id()).isEqualTo(userB.id());
+    }
+
+    @Test
+    void get_current_user_should_use_the_role_stored_in_the_database() {
+        ViewableUser user = givenRegisteredUser("current-user-promoted@example.com");
+
+        jdbcTemplate.update("UPDATE users SET role = ? WHERE id = ?", UserRole.ADMIN.name(), user.id());
+
+        assertThat(authService.getCurrentUser(user.id()).role()).isEqualTo(UserRole.ADMIN);
+    }
+
+    @Test
+    void get_current_user_for_an_unknown_user_should_throw_unauthorized() {
+        assertThrows(UnauthorizedException.class, () -> authService.getCurrentUser(UUID.randomUUID()));
+    }
+
+    @Test
+    void get_current_user_for_a_deleted_user_should_throw_unauthorized() {
+        ViewableUser user = givenRegisteredUser("current-user-deleted@example.com");
+
+        jdbcTemplate.update("DELETE FROM users WHERE id = ?", user.id());
+
+        assertThrows(UnauthorizedException.class, () -> authService.getCurrentUser(user.id()));
+    }
+
+    @Test
+    void get_current_user_with_a_null_user_id_should_throw_constraint_violation() {
+        assertThrows(ConstraintViolationException.class, () -> authService.getCurrentUser(null));
+    }
+
     ///////////////////////////////////////////// LIFECYCLE /////////////////////////////////////////////
 
     @Test

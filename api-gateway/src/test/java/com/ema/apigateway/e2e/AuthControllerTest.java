@@ -44,6 +44,7 @@ class AuthControllerTest extends AbstractPostgresTest {
     private static final String COOKIE = "stagehand_refresh_token";
     private static final String COOKIE_PATH = "/api/v1/auth";
     private static final String PROTECTED_ENDPOINT = "/api/v1/auth/logout";
+    private static final String ME_ENDPOINT = "/api/v1/auth/me";
     private static final int REFRESH_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // refresh-token-expiry-days: 7
 
     @Autowired private MockMvc mockMvc;
@@ -543,6 +544,116 @@ class AuthControllerTest extends AbstractPostgresTest {
 
         mockMvc.perform(post("/api/v1/auth/refresh-token"))
             .andExpect(status().isUnauthorized());
+    }
+
+    // CURRENT USER
+
+    @Test
+    void me_with_a_valid_token_should_return_the_current_user() throws Exception {
+        MvcResult session = login("e2e-me@example.com");
+
+        mockMvc.perform(get(ME_ENDPOINT).header("Authorization", authHeaderFor(session)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.id").value(userIdFrom(session).toString()))
+            .andExpect(jsonPath("$.data.email").value("e2e-me@example.com"))
+            .andExpect(jsonPath("$.data.role").value("USER"))
+            .andExpect(jsonPath("$.data.createdAt").isNotEmpty());
+    }
+
+    @Test
+    void me_should_return_the_caller_and_not_another_user() throws Exception {
+        MvcResult sessionA = login("e2e-me-a@example.com");
+        MvcResult sessionB = login("e2e-me-b@example.com");
+
+        mockMvc.perform(get(ME_ENDPOINT).header("Authorization", authHeaderFor(sessionA)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value(userIdFrom(sessionA).toString()));
+
+        mockMvc.perform(get(ME_ENDPOINT).header("Authorization", authHeaderFor(sessionB)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value(userIdFrom(sessionB).toString()));
+    }
+
+    @Test
+    void me_should_not_leak_the_password_or_its_hash() throws Exception {
+        MvcResult session = login("e2e-me-leak@example.com");
+
+        String responseBody = mockMvc.perform(get(ME_ENDPOINT).header("Authorization", authHeaderFor(session)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        assertThat(responseBody)
+            .doesNotContain(PASSWORD)
+            .doesNotContain("passwordHash")
+            .doesNotContain("password_hash");
+    }
+
+    @Test
+    void me_with_an_access_token_from_a_refresh_should_return_the_user() throws Exception {
+        MvcResult session = login("e2e-me-after-refresh@example.com");
+        MvcResult refreshed = refreshOk(refreshTokenFrom(session));
+
+        mockMvc.perform(get(ME_ENDPOINT).header("Authorization", authHeaderFor(refreshed)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value(userIdFrom(session).toString()));
+    }
+
+    @Test
+    void me_should_return_the_role_stored_in_the_database() throws Exception {
+        MvcResult session = login("e2e-me-promoted@example.com");
+        jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", userIdFrom(session));
+
+        mockMvc.perform(get(ME_ENDPOINT).header("Authorization", authHeaderFor(session)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.role").value("ADMIN"));
+    }
+
+    @Test
+    void me_without_a_token_should_return_401() throws Exception {
+        mockMvc.perform(get(ME_ENDPOINT)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void me_with_a_malformed_bearer_token_should_return_401() throws Exception {
+        mockMvc.perform(get(ME_ENDPOINT).header("Authorization", "Bearer not-a-jwt"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void me_with_a_refresh_token_as_bearer_should_return_401() throws Exception {
+        MvcResult session = login("e2e-me-refresh-as-bearer@example.com");
+
+        mockMvc.perform(get(ME_ENDPOINT).header("Authorization", "Bearer " + refreshTokenFrom(session)))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void me_with_only_the_refresh_cookie_should_return_401() throws Exception {
+        MvcResult session = login("e2e-me-cookie-only@example.com");
+
+        mockMvc.perform(get(ME_ENDPOINT).cookie(refreshCookie(refreshTokenFrom(session))))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void me_with_a_token_of_a_deleted_user_should_return_401() throws Exception {
+        MvcResult session = login("e2e-me-deleted@example.com");
+
+        // The refresh_tokens foreign key has no cascade, so a user can only be deleted once their tokens are.
+        jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userIdFrom(session));
+        jdbcTemplate.update("DELETE FROM users WHERE id = ?", userIdFrom(session));
+
+        mockMvc.perform(get(ME_ENDPOINT).header("Authorization", authHeaderFor(session)))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void me_with_a_post_request_should_return_405() throws Exception {
+        MvcResult session = login("e2e-me-post@example.com");
+
+        mockMvc.perform(post(ME_ENDPOINT).header("Authorization", authHeaderFor(session)))
+            .andExpect(status().isMethodNotAllowed());
     }
 
     // REFRESH TOKEN
