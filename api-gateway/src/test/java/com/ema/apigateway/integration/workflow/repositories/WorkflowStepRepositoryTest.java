@@ -18,6 +18,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -299,6 +300,61 @@ class WorkflowStepRepositoryTest extends AbstractPostgresTest {
 
         assertThat(steps).hasSize(2);
         assertThat(steps).allMatch(step -> step.getWorkflowId().equals(workflowA.getId()));
+    }
+
+    @Test
+    void list_workflow_steps_for_workflow_should_leave_out_archived_steps_with_and_without_paging() {
+        Workflow workflow = persistWorkflow();
+        WorkflowStep kept = persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 0, StepType.VALIDATE));
+        WorkflowStep archived = persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.NOTIFY));
+        workflowStepRepository.archiveWorkflowSteps(List.of(archived.getId()), Instant.now());
+
+        clearPersistenceContext();
+
+        assertThat(workflowStepRepository.listWorkflowStepsForWorkflow(workflow.getId()))
+            .extracting(WorkflowStep::getId).containsExactly(kept.getId());
+        Page<WorkflowStep> page = workflowStepRepository.listWorkflowStepsForWorkflow(workflow.getId(), PageRequest.of(0, 10));
+        assertThat(page.getContent()).extracting(WorkflowStep::getId).containsExactly(kept.getId());
+        assertThat(page.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void archive_workflow_steps_should_set_archived_at_only_on_the_given_steps_and_keep_the_rows() {
+        Workflow workflow = persistWorkflow();
+        WorkflowStep first = persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 0, StepType.VALIDATE));
+        WorkflowStep second = persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.NOTIFY));
+
+        int archived = workflowStepRepository.archiveWorkflowSteps(List.of(second.getId()), Instant.now());
+
+        clearPersistenceContext();
+
+        assertThat(archived).isEqualTo(1);
+        assertThat(entityManager.find(WorkflowStep.class, first.getId()).getArchivedAt()).isNull();
+        assertThat(entityManager.find(WorkflowStep.class, second.getId()).getArchivedAt()).isNotNull();
+        assertThat(countStepsForWorkflow(workflow.getId())).isEqualTo(2);
+    }
+
+    @Test
+    void workflow_step_exists_should_be_false_when_every_step_is_archived() {
+        Workflow workflow = persistWorkflow();
+        WorkflowStep step = persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 0, StepType.VALIDATE));
+        workflowStepRepository.archiveWorkflowSteps(List.of(step.getId()), Instant.now());
+
+        assertThat(workflowStepRepository.workflowStepExists(workflow.getId())).isFalse();
+    }
+
+    @Test
+    void find_workflow_steps_by_ids_should_include_archived_steps() {
+        Workflow workflow = persistWorkflow();
+        WorkflowStep active = persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 0, StepType.VALIDATE));
+        WorkflowStep archived = persistAndFlush(buildWorkflowStepEntity(workflow.getId(), 1, StepType.NOTIFY));
+        workflowStepRepository.archiveWorkflowSteps(List.of(archived.getId()), Instant.now());
+
+        clearPersistenceContext();
+
+        assertThat(workflowStepRepository.findWorkflowStepsByIds(List.of(active.getId(), archived.getId())))
+            .extracting(WorkflowStep::getId).containsExactlyInAnyOrder(active.getId(), archived.getId());
+        assertThat(workflowStepRepository.findWorkflowStepsByIds(List.of())).isEmpty();
     }
 
     @Test

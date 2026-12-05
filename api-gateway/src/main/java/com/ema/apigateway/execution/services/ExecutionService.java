@@ -33,8 +33,11 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Validated
@@ -137,8 +140,13 @@ public class ExecutionService {
 
         findOwnedWorkflowExecutionOrThrow(workflowExecutionId, userId);
 
-        return jobExecutionRepository.listJobExecutionsForWorkflowExecution(workflowExecutionId, pageable)
-            .map(ViewableJobExecution::toViewable);
+        Page<JobExecution> jobExecutions = jobExecutionRepository.listJobExecutionsForWorkflowExecution(
+            workflowExecutionId, pageable
+        );
+
+        Map<UUID, WorkflowStep> stepsById = findStepsForJobs(jobExecutions.getContent());
+
+        return jobExecutions.map(job -> ViewableJobExecution.toViewable(job, stepsById.get(job.getStepId())));
     }
 
     public Page<ViewableWorkflowExecution> listExecutions(
@@ -199,6 +207,15 @@ public class ExecutionService {
             );
         }
 
+        Workflow workflow = findOwnedWorkflowOrThrow(workflowExecution.getWorkflowId(), userId);
+
+        if (workflow.getStepsArchivedAt() != null && workflow.getStepsArchivedAt().isAfter(workflowExecution.getStartedAt())) {
+            throw new ConflictException(
+                "The workflow's steps have changed since this run started, so it cannot be retried. Start a new run instead",
+                "WORKFLOW_STEPS_CHANGED"
+            );
+        }
+
         JobExecution failedJobExecution = jobExecutionRepository.findFirstJobExecutionByStatus(
             workflowExecutionId, JobExecutionStatus.FAILED
         ).orElseThrow(() -> new ConflictException(
@@ -229,10 +246,22 @@ public class ExecutionService {
 
         List<JobExecution> jobExecutions = jobExecutionRepository.listJobExecutionsForWorkflowExecution(workflowExecutionId);
 
+        Map<UUID, WorkflowStep> stepsById = findStepsForJobs(jobExecutions);
+
         return new ExecutionSnapshot(
             ViewableWorkflowExecution.toViewable(workflowExecution),
-            jobExecutions.stream().map(ViewableJobExecution::toViewable).toList()
+            jobExecutions.stream()
+                .map(job -> ViewableJobExecution.toViewable(job, stepsById.get(job.getStepId())))
+                .toList()
         );
+    }
+
+    // Includes archived steps, since a past run's jobs can point at steps that were since removed or replaced.
+    private Map<UUID, WorkflowStep> findStepsForJobs(List<JobExecution> jobExecutions) {
+        List<UUID> stepIds = jobExecutions.stream().map(JobExecution::getStepId).distinct().toList();
+
+        return workflowStepRepository.findWorkflowStepsByIds(stepIds).stream()
+            .collect(Collectors.toMap(WorkflowStep::getId, Function.identity()));
     }
 
     private void publishJob(JobExecution jobExecution) {
@@ -249,7 +278,7 @@ public class ExecutionService {
         );
     }
 
-    private void findOwnedWorkflowOrThrow(UUID workflowId, UUID userId) {
+    private Workflow findOwnedWorkflowOrThrow(UUID workflowId, UUID userId) {
         Workflow workflow = workflowRepository.findWorkflowById(workflowId).orElseThrow(
             () -> new NotFoundException("The workflow with the provided ID does not exist", "WORKFLOW_NOT_FOUND")
         );
@@ -261,6 +290,7 @@ public class ExecutionService {
             );
         }
 
+        return workflow;
     }
 
     private WorkflowExecution findOwnedWorkflowExecutionOrThrow(UUID workflowExecutionId, UUID userId) {

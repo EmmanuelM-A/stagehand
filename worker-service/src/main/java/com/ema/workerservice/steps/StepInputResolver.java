@@ -29,7 +29,7 @@ public class StepInputResolver {
     public String inputKeyFor(StepContext context) {
         WorkflowStep previousTransform = null;
 
-        for (WorkflowStep step : workflowStepRepository.listWorkflowStepsForWorkflow(context.workflowId())) {
+        for (WorkflowStep step : workflowStepRepository.listWorkflowStepsForExecution(context.executionId())) {
             if (step.getStepType() != StepType.TRANSFORM || step.getStepOrder() >= context.stepOrder()) continue;
 
             if (previousTransform == null || step.getStepOrder() > previousTransform.getStepOrder()) {

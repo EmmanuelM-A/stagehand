@@ -32,6 +32,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -231,6 +232,29 @@ class ExecutionServiceTest extends AbstractPostgresTest {
             .containsExactly(jobs.get(0).getId(), jobs.get(1).getId(), jobs.get(2).getId());
         assertThat(page.getContent()).extracting(ViewableJobExecution::status)
             .containsExactly(JobExecutionStatus.COMPLETED, JobExecutionStatus.RUNNING, JobExecutionStatus.PENDING);
+        assertThat(page.getContent()).extracting(ViewableJobExecution::stepOrder).containsExactly(1, 2, 3);
+        assertThat(page.getContent()).extracting(ViewableJobExecution::stepType)
+            .containsOnly(StepType.NOTIFY);
+    }
+
+    @Test
+    void get_execution_snapshot_should_label_jobs_with_their_steps_even_once_archived() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(user.getId(), 2);
+        WorkflowExecution run = persistRun(workflow.getId(), WorkflowExecutionStatus.COMPLETED);
+        List<JobExecution> jobs = persistJobs(run, workflow.getId(),
+            JobExecutionStatus.COMPLETED, JobExecutionStatus.COMPLETED);
+        entityManager.createQuery("UPDATE WorkflowStep step SET step.archivedAt = CURRENT_TIMESTAMP WHERE step.workflowId = :workflowId")
+            .setParameter("workflowId", workflow.getId())
+            .executeUpdate();
+        entityManager.clear();
+
+        List<ViewableJobExecution> snapshotJobs = executionService.getExecutionSnapshot(run.getId(), user.getId()).jobs();
+
+        assertThat(snapshotJobs).extracting(ViewableJobExecution::id)
+            .containsExactly(jobs.get(0).getId(), jobs.get(1).getId());
+        assertThat(snapshotJobs).extracting(ViewableJobExecution::stepOrder).containsExactly(1, 2);
+        assertThat(snapshotJobs).extracting(ViewableJobExecution::stepType).containsOnly(StepType.NOTIFY);
     }
 
     @Test
@@ -367,6 +391,41 @@ class ExecutionServiceTest extends AbstractPostgresTest {
     }
 
     @Test
+    void retry_execution_should_reject_a_run_whose_steps_changed_after_it_started_and_publish_nothing() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(user.getId(), 2);
+        WorkflowExecution run = persistRun(workflow.getId(), WorkflowExecutionStatus.FAILED);
+        List<JobExecution> jobs = persistJobs(run, workflow.getId(),
+            JobExecutionStatus.COMPLETED, JobExecutionStatus.FAILED);
+        markStepsChanged(workflow, run.getStartedAt().plusSeconds(60));
+
+        assertThrows(ConflictException.class, () -> executionService.retryExecution(run.getId(), user.getId()));
+
+        entityManager.clear();
+        assertThat(findRun(run.getId()).getStatus()).isEqualTo(WorkflowExecutionStatus.FAILED);
+        assertThat(findJob(jobs.get(1)).getStatus()).isEqualTo(JobExecutionStatus.FAILED);
+        assertThat(publishedMessages()).isEmpty();
+    }
+
+    @Test
+    void retry_execution_should_allow_a_run_whose_steps_changed_before_it_started() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflowWithSteps(user.getId(), 2);
+        WorkflowExecution run = persistRun(workflow.getId(), WorkflowExecutionStatus.FAILED);
+        List<JobExecution> jobs = persistJobs(run, workflow.getId(),
+            JobExecutionStatus.COMPLETED, JobExecutionStatus.FAILED);
+        markStepsChanged(workflow, run.getStartedAt().minusSeconds(60));
+
+        executionService.retryExecution(run.getId(), user.getId());
+
+        entityManager.clear();
+        assertThat(findRun(run.getId()).getStatus()).isEqualTo(WorkflowExecutionStatus.RUNNING);
+        assertThat(publishedMessages()).containsExactly(
+            new JobMessage(jobs.get(1).getId(), run.getId(), jobs.get(1).getStepId())
+        );
+    }
+
+    @Test
     void retry_execution_should_reject_an_unknown_run() {
         User user = persistUser();
 
@@ -452,6 +511,11 @@ class ExecutionServiceTest extends AbstractPostgresTest {
             )
             .setParameter("workflowId", workflowId)
             .getSingleResult();
+    }
+
+    private void markStepsChanged(Workflow workflow, Instant changedAt) {
+        workflow.setStepsArchivedAt(changedAt);
+        entityManager.flush();
     }
 
     private WorkflowExecution findRun(UUID runId) {

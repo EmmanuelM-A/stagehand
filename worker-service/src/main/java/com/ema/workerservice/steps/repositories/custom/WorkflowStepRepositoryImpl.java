@@ -31,19 +31,21 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     }
 
     @Override
-    public List<WorkflowStep> listWorkflowStepsForWorkflow(UUID workflowId) {
+    public List<WorkflowStep> listWorkflowStepsForExecution(UUID executionId) {
         try {
             return entityManager.createQuery(
                     "SELECT step FROM WorkflowStep step " +
-                        "WHERE step.workflowId = :workflowId " +
+                        "WHERE step.id IN (" +
+                        "SELECT job.stepId FROM JobExecution job WHERE job.executionId = :executionId" +
+                        ") " +
                         "ORDER BY step.stepOrder ASC",
                     WorkflowStep.class
                 )
-                .setParameter("workflowId", workflowId)
+                .setParameter("executionId", executionId)
                 .getResultList();
         } catch (Exception e) {
             throw new DatabaseException(
-                "An error occurred whilst retrieving the workflow steps for a workflow",
+                "An error occurred whilst retrieving the workflow steps for a workflow execution",
                 "WORKFLOW_STEPS_RETRIEVE_ERROR",
                 e
             );

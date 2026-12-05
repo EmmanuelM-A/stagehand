@@ -8,10 +8,13 @@ import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
 import com.ema.shared.execution.StepType;
+import com.ema.shared.execution.WorkflowExecutionStatus;
+import com.ema.apigateway.execution.entities.WorkflowExecution;
 import com.ema.apigateway.workflow.dto.CreateWorkflow;
 import com.ema.apigateway.workflow.dto.CreateWorkflowStep;
 import com.ema.apigateway.workflow.dto.UpdateWorkflow;
-import com.ema.apigateway.workflow.dto.UpdateWorkflowStep;
+import com.ema.apigateway.workflow.dto.ReplaceWorkflowStep;
+import com.ema.apigateway.workflow.dto.ReplaceWorkflowSteps;
 import com.ema.apigateway.workflow.dto.ViewableWorkflow;
 import com.ema.apigateway.workflow.dto.ViewableWorkflowStep;
 import com.ema.apigateway.workflow.entities.Workflow;
@@ -45,6 +48,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @Transactional
 @Tag("integration:service")
 class WorkflowServiceTest extends AbstractPostgresTest {
+    private static final String NOTIFY_CONFIG = "{\"message\":\"done\"}";
+    private static final String TRANSFORM_CONFIG = "{\"operations\":[{\"op\":\"trim\"}]}";
  
     @Autowired
     private WorkflowService workflowService;
@@ -106,7 +111,39 @@ class WorkflowServiceTest extends AbstractPostgresTest {
     }
  
     private CreateWorkflowStep buildCreateWorkflowStep(StepType stepType, String config) {
-        return new CreateWorkflowStep(null, stepType, config);
+        return new CreateWorkflowStep(stepType, config);
+    }
+
+    private ReplaceWorkflowSteps replaceSteps(int version, ReplaceWorkflowStep... steps) {
+        return new ReplaceWorkflowSteps(version, List.of(steps));
+    }
+
+    private void persistRun(UUID workflowId, WorkflowExecutionStatus status) {
+        WorkflowExecution run = new WorkflowExecution(workflowId, null);
+        run.setStatus(status);
+        entityManager.persist(run);
+        entityManager.flush();
+    }
+
+    private List<WorkflowStep> activeSteps(UUID workflowId) {
+        return entityManager.createQuery(
+                "SELECT step FROM WorkflowStep step " +
+                    "WHERE step.workflowId = :workflowId AND step.archivedAt IS NULL " +
+                    "ORDER BY step.stepOrder ASC",
+                WorkflowStep.class
+            )
+            .setParameter("workflowId", workflowId)
+            .getResultList();
+    }
+
+    private void assertStepsUnchanged(UUID workflowId, UUID onlyStepId) {
+        clearPersistenceContext();
+
+        assertThat(countStepsForWorkflow(workflowId)).isEqualTo(1);
+        WorkflowStep step = entityManager.find(WorkflowStep.class, onlyStepId);
+        assertThat(step.getArchivedAt()).isNull();
+        assertThat(step.getStepOrder()).isZero();
+        assertThat(entityManager.find(Workflow.class, workflowId).getVersion()).isZero();
     }
  
     @Test
@@ -431,110 +468,269 @@ class WorkflowServiceTest extends AbstractPostgresTest {
     }
  
     @Test
-    void update_workflow_steps_should_persist_updated_fields() {
-        User user = persistUser();
-        Workflow workflow = persistWorkflow(user.getId(), "Workflow With Steps");
-        WorkflowStep step = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
- 
-        List<WorkflowStep> result = workflowService.updateWorkflowSteps(
-            user.getId(), workflow.getId(),
-            List.of(new UpdateWorkflowStep(step.getId(), Optional.of(5), Optional.of("{\"maxRows\":50}")))
-        );
- 
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).getStepOrder()).isEqualTo(5);
-        assertSameJson(result.get(0).getConfig(), "{\"maxRows\":50}");
- 
-        clearPersistenceContext();
- 
-        WorkflowStep fromDb = entityManager.find(WorkflowStep.class, step.getId());
-        assertThat(fromDb.getStepOrder()).isEqualTo(5);
-        assertSameJson(fromDb.getConfig(), "{\"maxRows\":50}");
-    }
- 
-    @Test
-    void update_workflow_steps_should_leave_fields_unchanged_when_optionals_empty() {
-        User user = persistUser();
-        Workflow workflow = persistWorkflow(user.getId(), "Workflow With Steps");
-        WorkflowStep step = persistWorkflowStep(workflow.getId(), 3, StepType.VALIDATE, "{\"original\":true}");
- 
-        workflowService.updateWorkflowSteps(
-            user.getId(), workflow.getId(),
-            List.of(new UpdateWorkflowStep(step.getId(), Optional.empty(), Optional.empty()))
-        );
- 
-        clearPersistenceContext();
- 
-        WorkflowStep fromDb = entityManager.find(WorkflowStep.class, step.getId());
-        assertThat(fromDb.getStepOrder()).isEqualTo(3);
-        assertSameJson(fromDb.getConfig(), "{\"original\":true}");
-    }
- 
-    @Test
-    void update_workflow_steps_should_throw_bad_request_for_null_list() {
+    void replace_workflow_steps_should_keep_listed_steps_in_the_new_order_with_new_config() {
         User user = persistUser();
         Workflow workflow = persistWorkflow(user.getId(), "Workflow");
- 
-        assertThrows(BadRequestException.class,
-            () -> workflowService.updateWorkflowSteps(user.getId(), workflow.getId(), null));
+        WorkflowStep validate = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+        WorkflowStep notify = persistWorkflowStep(workflow.getId(), 1, StepType.NOTIFY, NOTIFY_CONFIG);
+
+        workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), replaceSteps(0,
+            new ReplaceWorkflowStep(notify.getId(), StepType.NOTIFY, "{\"message\":\"changed\"}"),
+            new ReplaceWorkflowStep(validate.getId(), StepType.VALIDATE, "{\"maxRows\":50}")
+        ));
+
+        clearPersistenceContext();
+
+        List<WorkflowStep> active = activeSteps(workflow.getId());
+        assertThat(active).extracting(WorkflowStep::getId).containsExactly(notify.getId(), validate.getId());
+        assertThat(active).extracting(WorkflowStep::getStepOrder).containsExactly(0, 1);
+        assertSameJson(active.get(0).getConfig(), "{\"message\":\"changed\"}");
+        assertSameJson(active.get(1).getConfig(), "{\"maxRows\":50}");
+        assertThat(countStepsForWorkflow(workflow.getId())).isEqualTo(2);
     }
- 
+
     @Test
-    void update_workflow_steps_should_throw_bad_request_for_empty_list() {
+    void replace_workflow_steps_should_add_steps_listed_without_an_id() {
         User user = persistUser();
         Workflow workflow = persistWorkflow(user.getId(), "Workflow");
- 
-        assertThrows(BadRequestException.class,
-            () -> workflowService.updateWorkflowSteps(user.getId(), workflow.getId(), List.of()));
+        WorkflowStep validate = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+
+        List<WorkflowStep> result = workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), replaceSteps(0,
+            new ReplaceWorkflowStep(validate.getId(), StepType.VALIDATE, "{}"),
+            new ReplaceWorkflowStep(null, StepType.TRANSFORM, TRANSFORM_CONFIG)
+        ));
+
+        assertThat(result).extracting(WorkflowStep::getStepType).containsExactly(StepType.VALIDATE, StepType.TRANSFORM);
+
+        clearPersistenceContext();
+
+        List<WorkflowStep> active = activeSteps(workflow.getId());
+        assertThat(active).hasSize(2);
+        assertThat(active.get(0).getId()).isEqualTo(validate.getId());
+        assertThat(active.get(1).getStepType()).isEqualTo(StepType.TRANSFORM);
+        assertThat(active.get(1).getStepOrder()).isEqualTo(1);
     }
- 
+
     @Test
-    void update_workflow_steps_should_throw_not_found_for_non_existent_workflow() {
+    void replace_workflow_steps_should_archive_steps_left_out_without_deleting_them() {
         User user = persistUser();
- 
-        assertThrows(NotFoundException.class, () -> workflowService.updateWorkflowSteps(
-            user.getId(), UUID.randomUUID(),
-            List.of(new UpdateWorkflowStep(UUID.randomUUID(), Optional.of(1), Optional.empty()))
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        WorkflowStep validate = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+        WorkflowStep notify = persistWorkflowStep(workflow.getId(), 1, StepType.NOTIFY, NOTIFY_CONFIG);
+
+        workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), replaceSteps(0,
+            new ReplaceWorkflowStep(validate.getId(), StepType.VALIDATE, "{}")
+        ));
+
+        clearPersistenceContext();
+
+        assertThat(activeSteps(workflow.getId())).extracting(WorkflowStep::getId).containsExactly(validate.getId());
+        WorkflowStep archived = entityManager.find(WorkflowStep.class, notify.getId());
+        assertThat(archived).isNotNull();
+        assertThat(archived.getArchivedAt()).isNotNull();
+    }
+
+    @Test
+    void replace_workflow_steps_should_archive_a_step_whose_type_changed_and_add_a_new_one() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        WorkflowStep validate = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+
+        workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), replaceSteps(0,
+            new ReplaceWorkflowStep(validate.getId(), StepType.NOTIFY, NOTIFY_CONFIG)
+        ));
+
+        clearPersistenceContext();
+
+        WorkflowStep original = entityManager.find(WorkflowStep.class, validate.getId());
+        assertThat(original.getStepType()).isEqualTo(StepType.VALIDATE);
+        assertThat(original.getArchivedAt()).isNotNull();
+
+        List<WorkflowStep> active = activeSteps(workflow.getId());
+        assertThat(active).hasSize(1);
+        assertThat(active.get(0).getId()).isNotEqualTo(validate.getId());
+        assertThat(active.get(0).getStepType()).isEqualTo(StepType.NOTIFY);
+    }
+
+    @Test
+    void replace_workflow_steps_should_bump_the_version_and_record_when_the_steps_changed() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        WorkflowStep validate = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+
+        workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), replaceSteps(0,
+            new ReplaceWorkflowStep(validate.getId(), StepType.VALIDATE, "{}")
+        ));
+
+        clearPersistenceContext();
+
+        Workflow fromDb = entityManager.find(Workflow.class, workflow.getId());
+        assertThat(fromDb.getVersion()).isEqualTo(1);
+        assertThat(fromDb.getStepsArchivedAt()).isNotNull();
+    }
+
+    @Test
+    void replace_workflow_steps_should_reject_a_stale_version_and_change_nothing() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        WorkflowStep validate = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+
+        assertThrows(ConflictException.class, () -> workflowService.replaceWorkflowSteps(
+            user.getId(), workflow.getId(), replaceSteps(5, new ReplaceWorkflowStep(null, StepType.NOTIFY, NOTIFY_CONFIG))
+        ));
+
+        assertStepsUnchanged(workflow.getId(), validate.getId());
+    }
+
+    @Test
+    void replace_workflow_steps_should_reject_changes_while_a_run_is_active_and_change_nothing() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        WorkflowStep validate = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+        persistRun(workflow.getId(), WorkflowExecutionStatus.RUNNING);
+
+        assertThrows(ConflictException.class, () -> workflowService.replaceWorkflowSteps(
+            user.getId(), workflow.getId(), replaceSteps(0, new ReplaceWorkflowStep(null, StepType.NOTIFY, NOTIFY_CONFIG))
+        ));
+
+        assertStepsUnchanged(workflow.getId(), validate.getId());
+    }
+
+    @Test
+    void replace_workflow_steps_should_allow_changes_once_runs_have_finished() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+        persistRun(workflow.getId(), WorkflowExecutionStatus.COMPLETED);
+        persistRun(workflow.getId(), WorkflowExecutionStatus.FAILED);
+
+        workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), replaceSteps(0,
+            new ReplaceWorkflowStep(null, StepType.NOTIFY, NOTIFY_CONFIG)
+        ));
+
+        clearPersistenceContext();
+
+        assertThat(activeSteps(workflow.getId())).extracting(WorkflowStep::getStepType).containsExactly(StepType.NOTIFY);
+    }
+
+    @Test
+    void replace_workflow_steps_should_throw_bad_request_for_null_data() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+
+        assertThrows(BadRequestException.class,
+            () -> workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), null));
+    }
+
+    @Test
+    void replace_workflow_steps_should_throw_bad_request_for_empty_list() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+
+        assertThrows(BadRequestException.class,
+            () -> workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), new ReplaceWorkflowSteps(0, List.of())));
+    }
+
+    @Test
+    void replace_workflow_steps_should_throw_not_found_for_non_existent_workflow() {
+        User user = persistUser();
+
+        assertThrows(NotFoundException.class, () -> workflowService.replaceWorkflowSteps(
+            user.getId(), UUID.randomUUID(), replaceSteps(0, new ReplaceWorkflowStep(null, StepType.VALIDATE, "{}"))
         ));
     }
- 
+
     @Test
-    void update_workflow_steps_should_throw_forbidden_for_non_owner() {
+    void replace_workflow_steps_should_throw_forbidden_for_non_owner_and_change_nothing() {
         User owner = persistUser();
         User otherUser = persistUser();
         Workflow workflow = persistWorkflow(owner.getId(), "Owner's Workflow");
         WorkflowStep step = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
- 
-        assertThrows(ForbiddenException.class, () -> workflowService.updateWorkflowSteps(
-            otherUser.getId(), workflow.getId(),
-            List.of(new UpdateWorkflowStep(step.getId(), Optional.of(1), Optional.empty()))
+
+        assertThrows(ForbiddenException.class, () -> workflowService.replaceWorkflowSteps(
+            otherUser.getId(), workflow.getId(), replaceSteps(0, new ReplaceWorkflowStep(null, StepType.NOTIFY, NOTIFY_CONFIG))
         ));
+
+        assertStepsUnchanged(workflow.getId(), step.getId());
     }
- 
+
     @Test
-    void update_workflow_steps_should_throw_not_found_for_non_existent_step_id() {
+    void replace_workflow_steps_should_throw_not_found_for_non_existent_step_id() {
         User user = persistUser();
         Workflow workflow = persistWorkflow(user.getId(), "Workflow");
- 
-        assertThrows(NotFoundException.class, () -> workflowService.updateWorkflowSteps(
-            user.getId(), workflow.getId(),
-            List.of(new UpdateWorkflowStep(UUID.randomUUID(), Optional.of(1), Optional.empty()))
+        WorkflowStep step = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+
+        assertThrows(NotFoundException.class, () -> workflowService.replaceWorkflowSteps(
+            user.getId(), workflow.getId(), replaceSteps(0, new ReplaceWorkflowStep(UUID.randomUUID(), StepType.VALIDATE, "{}"))
         ));
+
+        assertStepsUnchanged(workflow.getId(), step.getId());
     }
- 
+
     @Test
-    void update_workflow_steps_should_throw_not_found_for_step_belonging_to_different_workflow() {
+    void replace_workflow_steps_should_throw_not_found_for_step_belonging_to_different_workflow() {
         User user = persistUser();
         Workflow workflowA = persistWorkflow(user.getId(), "Workflow A");
         Workflow workflowB = persistWorkflow(user.getId(), "Workflow B");
+        WorkflowStep stepInA = persistWorkflowStep(workflowA.getId(), 0, StepType.VALIDATE, "{}");
         WorkflowStep stepInB = persistWorkflowStep(workflowB.getId(), 0, StepType.VALIDATE, "{}");
- 
-        assertThrows(NotFoundException.class, () -> workflowService.updateWorkflowSteps(
-            user.getId(), workflowA.getId(),
-            List.of(new UpdateWorkflowStep(stepInB.getId(), Optional.of(1), Optional.empty()))
+
+        assertThrows(NotFoundException.class, () -> workflowService.replaceWorkflowSteps(
+            user.getId(), workflowA.getId(), replaceSteps(0, new ReplaceWorkflowStep(stepInB.getId(), StepType.VALIDATE, "{}"))
+        ));
+
+        assertStepsUnchanged(workflowA.getId(), stepInA.getId());
+        assertStepsUnchanged(workflowB.getId(), stepInB.getId());
+    }
+
+    @Test
+    void replace_workflow_steps_should_throw_not_found_for_an_archived_step() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        WorkflowStep validate = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+
+        workflowService.replaceWorkflowSteps(user.getId(), workflow.getId(), replaceSteps(0,
+            new ReplaceWorkflowStep(null, StepType.NOTIFY, NOTIFY_CONFIG)
+        ));
+        clearPersistenceContext();
+
+        assertThrows(NotFoundException.class, () -> workflowService.replaceWorkflowSteps(
+            user.getId(), workflow.getId(), replaceSteps(1, new ReplaceWorkflowStep(validate.getId(), StepType.VALIDATE, "{}"))
         ));
     }
- 
+
+    @Test
+    void replace_workflow_steps_should_throw_bad_request_for_a_step_listed_twice_and_change_nothing() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        WorkflowStep step = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+
+        assertThrows(BadRequestException.class, () -> workflowService.replaceWorkflowSteps(
+            user.getId(), workflow.getId(), replaceSteps(0,
+                new ReplaceWorkflowStep(step.getId(), StepType.VALIDATE, "{}"),
+                new ReplaceWorkflowStep(step.getId(), StepType.VALIDATE, "{}")
+            )
+        ));
+
+        assertStepsUnchanged(workflow.getId(), step.getId());
+    }
+
+    @Test
+    void replace_workflow_steps_should_throw_bad_request_for_invalid_config_and_change_nothing() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Workflow");
+        WorkflowStep step = persistWorkflowStep(workflow.getId(), 0, StepType.VALIDATE, "{}");
+
+        assertThrows(BadRequestException.class, () -> workflowService.replaceWorkflowSteps(
+            user.getId(), workflow.getId(), replaceSteps(0,
+                new ReplaceWorkflowStep(step.getId(), StepType.VALIDATE, "{}"),
+                new ReplaceWorkflowStep(null, StepType.TRANSFORM, "{}")
+            )
+        ));
+
+        assertStepsUnchanged(workflow.getId(), step.getId());
+    }
+
     @Test
     void delete_workflow_should_remove_workflow_for_owner() {
         User user = persistUser();

@@ -28,6 +28,10 @@ public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionReposit
         WorkflowExecutionStatus.FAILED,
         WorkflowExecutionStatus.CANCELLED
     );
+    private static final Set<WorkflowExecutionStatus> ACTIVE_STATUSES = Set.of(
+        WorkflowExecutionStatus.PENDING,
+        WorkflowExecutionStatus.RUNNING
+    );
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -116,6 +120,29 @@ public class WorkflowExecutionRepositoryImpl implements WorkflowExecutionReposit
             throw new DatabaseException(
                 "An error occurred whilst listing workflow executions for a workflow",
                 "ERROR_FETCHING_WORKFLOW_EXECUTIONS",
+                e
+            );
+        }
+    }
+
+    @Override
+    public boolean hasActiveExecutionForWorkflow(UUID workflowId) {
+        try {
+            Long count = entityManager.createQuery(
+                    "SELECT COUNT(execution) FROM WorkflowExecution execution " +
+                        "WHERE execution.workflowId = :workflowId " +
+                        "AND execution.status IN :activeStatuses",
+                    Long.class
+                )
+                .setParameter("workflowId", workflowId)
+                .setParameter("activeStatuses", ACTIVE_STATUSES)
+                .getSingleResult();
+
+            return count > 0;
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst checking for active workflow executions",
+                "WORKFLOW_EXECUTION_EXISTENCE_CHECK_ERROR",
                 e
             );
         }

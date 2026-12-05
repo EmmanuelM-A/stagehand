@@ -8,6 +8,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.type.SqlTypes;
 
@@ -39,6 +40,9 @@ public class WorkflowStep {
     @Column(name = "config")
     @Setter
     private String config;
+
+    @Column(name = "archived_at")
+    private Instant archivedAt;
 
     public WorkflowStep(UUID workflowId, int stepOrder, StepType stepType, String config) {
         this.workflowId = workflowId;

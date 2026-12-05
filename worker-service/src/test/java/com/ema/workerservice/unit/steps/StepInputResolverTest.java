@@ -95,7 +95,7 @@ class StepInputResolverTest {
     }
 
     private void givenSteps(WorkflowStep... steps) {
-        when(workflowStepRepository.listWorkflowStepsForWorkflow(WORKFLOW_ID)).thenReturn(List.of(steps));
+        when(workflowStepRepository.listWorkflowStepsForExecution(EXECUTION_ID)).thenReturn(List.of(steps));
     }
 
     private void givenInputFile() {

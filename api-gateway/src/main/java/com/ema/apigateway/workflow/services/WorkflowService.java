@@ -2,7 +2,9 @@ package com.ema.apigateway.workflow.services;
 
 import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.UserRepository;
+import com.ema.apigateway.execution.repositories.WorkflowExecutionRepository;
 import com.ema.apigateway.exceptions.BadRequestException;
+import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.ForbiddenException;
 import com.ema.apigateway.exceptions.NotFoundException;
 import com.ema.apigateway.workflow.dto.*;
@@ -16,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.*;
 
 @Service
@@ -25,17 +28,20 @@ public class WorkflowService {
     private final UserRepository userRepository;
     private final WorkflowRepository workflowRepository;
     private final WorkflowStepRepository workflowStepRepository;
+    private final WorkflowExecutionRepository workflowExecutionRepository;
     private final StepConfigValidator stepConfigValidator;
 
     public WorkflowService(
         UserRepository userRepository,
         WorkflowRepository workflowRepository,
         WorkflowStepRepository workflowStepRepository,
+        WorkflowExecutionRepository workflowExecutionRepository,
         StepConfigValidator stepConfigValidator
     ) {
         this.userRepository = userRepository;
         this.workflowRepository = workflowRepository;
         this.workflowStepRepository = workflowStepRepository;
+        this.workflowExecutionRepository = workflowExecutionRepository;
         this.stepConfigValidator = stepConfigValidator;
     }
 
@@ -191,11 +197,16 @@ public class WorkflowService {
         );
     }
 
+    /**
+     * Replaces a workflow's steps with the given ordered list. Listed steps with an ID are kept and updated,
+     * steps without one are added, and active steps left out are archived, so past runs still reference them.
+     * A kept step whose type changes is archived and added again as a new step.
+     */
     @Transactional
-    public List<WorkflowStep> updateWorkflowSteps(UUID userId, UUID workflowId, List<UpdateWorkflowStep> steps) {
-        if (steps == null || steps.isEmpty()) {
+    public List<WorkflowStep> replaceWorkflowSteps(UUID userId, UUID workflowId, ReplaceWorkflowSteps data) {
+        if (data == null || data.steps() == null || data.steps().isEmpty()) {
             throw new BadRequestException(
-                "No workflow steps provided for update",
+                "No workflow steps provided",
                 "WORKFLOW_STEPS_REQUIRED"
             );
         }
@@ -211,63 +222,83 @@ public class WorkflowService {
             );
         }
 
-        Map<UUID, Integer> finalOrders = new HashMap<>();
+        if (workflowExecutionRepository.hasActiveExecutionForWorkflow(workflowId)) {
+            throw new ConflictException(
+                "The workflow's steps cannot be changed while one of its runs is pending or running",
+                "WORKFLOW_HAS_ACTIVE_EXECUTION"
+            );
+        }
+
+        Map<UUID, WorkflowStep> activeSteps = new HashMap<>();
         for (WorkflowStep existing : workflowStepRepository.listWorkflowStepsForWorkflow(workflowId)) {
-            finalOrders.put(existing.getId(), existing.getStepOrder());
+            activeSteps.put(existing.getId(), existing);
         }
 
-        List<WorkflowStep> originalSteps = new ArrayList<>();
+        Set<UUID> listedIds = new HashSet<>();
 
-        for (int i = 0; i < steps.size(); i++) {
-            UpdateWorkflowStep step = steps.get(i);
-            WorkflowStep originalStep = verifyWorkflowStepExists(step.id());
+        for (int i = 0; i < data.steps().size(); i++) {
+            ReplaceWorkflowStep stepData = data.steps().get(i);
 
-            if(!originalStep.getWorkflowId().equals(workflowId)) {
-                throw new NotFoundException(
-                    "Workflow step does not belong to the specified workflow",
-                    "WORKFLOW_STEP_UPDATE_DENIED"
-                );
-            }
+            stepConfigValidator.validate(stepData.stepType(), stepData.config(), "steps[" + i + "].config");
 
-            String path = "steps[" + i + "].newConfig";
-            step.newConfig().ifPresent(
-                config -> stepConfigValidator.validate(originalStep.getStepType(), config, path)
-            );
+            if (stepData.id() == null) continue;
 
-            int newOrder = step.newStepOrder().orElse(originalStep.getStepOrder());
-            if (newOrder < 0) {
+            if (!listedIds.add(stepData.id())) {
                 throw new BadRequestException(
-                    "Workflow step order cannot be negative",
-                    "INVALID_WORKFLOW_STEP_ORDER"
+                    "A workflow step can only be listed once",
+                    "DUPLICATE_WORKFLOW_STEP"
                 );
             }
 
-            finalOrders.put(originalStep.getId(), newOrder);
-            originalSteps.add(originalStep);
+            if (!activeSteps.containsKey(stepData.id())) {
+                throw new NotFoundException(
+                    "No active step with the provided ID was found in this workflow",
+                    "WORKFLOW_STEP_NOT_FOUND"
+                );
+            }
         }
 
-        if (new HashSet<>(finalOrders.values()).size() != finalOrders.size()) {
-            throw new BadRequestException(
-                "Workflow step orders must be unique within a workflow",
-                "DUPLICATE_WORKFLOW_STEP_ORDER"
-            );
+        Instant now = Instant.now();
+
+        workflow.setVersion(data.version());
+        workflow.setStepsArchivedAt(now);
+
+        // Fails with a conflict when the client edited an older version of the workflow.
+        workflowRepository.updateWorkflow(workflow, userId);
+
+        Set<UUID> keptIds = new HashSet<>();
+        List<WorkflowStep> keptSteps = new ArrayList<>();
+        List<WorkflowStep> newSteps = new ArrayList<>();
+
+        for (int i = 0; i < data.steps().size(); i++) {
+            ReplaceWorkflowStep stepData = data.steps().get(i);
+            WorkflowStep existing = stepData.id() == null ? null : activeSteps.get(stepData.id());
+
+            if (existing == null || existing.getStepType() != stepData.stepType()) {
+                newSteps.add(new WorkflowStep(workflowId, i, stepData.stepType(), stepData.config()));
+                continue;
+            }
+
+            existing.setStepOrder(i);
+            existing.setConfig(stepData.config());
+            keptSteps.add(existing);
+            keptIds.add(existing.getId());
         }
 
-        List<WorkflowStep> updatedSteps = new ArrayList<>();
+        List<UUID> archivedIds = activeSteps.keySet().stream()
+            .filter(id -> !keptIds.contains(id))
+            .toList();
 
-        for (int i = 0; i < steps.size(); i++) {
-            UpdateWorkflowStep step = steps.get(i);
-            WorkflowStep originalStep = originalSteps.get(i);
+        workflowStepRepository.archiveWorkflowSteps(archivedIds, now);
+        workflowStepRepository.updateMany(keptSteps, workflowId);
+        workflowStepRepository.createMany(newSteps);
 
-            originalStep.setStepOrder(finalOrders.get(originalStep.getId()));
-            originalStep.setConfig(step.newConfig().orElse(originalStep.getConfig()));
+        log.debug(
+            "Replaced the steps of workflow '{}': {} kept, {} added, {} archived",
+            workflowId, keptSteps.size(), newSteps.size(), archivedIds.size()
+        );
 
-            updatedSteps.add(originalStep);
-        }
-
-        workflowStepRepository.updateMany(updatedSteps, workflowId);
-
-        return updatedSteps;
+        return workflowStepRepository.listWorkflowStepsForWorkflow(workflowId);
     }
 
     @Transactional
@@ -311,18 +342,5 @@ public class WorkflowService {
         }
 
         return workflowFound.get();
-    }
-
-    private WorkflowStep verifyWorkflowStepExists(UUID stepId) {
-        Optional<WorkflowStep> stepFound = workflowStepRepository.findWorkflowStepById(stepId);
-
-        if (stepFound.isEmpty()) {
-            throw new NotFoundException(
-                "No workflow step found with the provided ID",
-                "WORKFLOW_STEP_NOT_FOUND"
-            );
-        }
-
-        return stepFound.get();
     }
 }

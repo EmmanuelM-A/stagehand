@@ -9,5 +9,9 @@ import java.util.UUID;
 public interface WorkflowStepRepositoryCustom {
     Optional<WorkflowStep> findWorkflowStepById(UUID workflowStepId);
 
-    List<WorkflowStep> listWorkflowStepsForWorkflow(UUID workflowId);
+    /**
+     * Lists the steps a run's jobs point at, in step order. These can include steps that were archived after the
+     * run started.
+     */
+    List<WorkflowStep> listWorkflowStepsForExecution(UUID executionId);
 }

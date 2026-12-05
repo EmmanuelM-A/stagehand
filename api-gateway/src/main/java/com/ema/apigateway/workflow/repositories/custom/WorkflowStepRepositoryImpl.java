@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.Instant;
 import java.util.*;
 
 @Repository
@@ -75,6 +76,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
             List<WorkflowStep> steps = entityManager.createQuery(
                "SELECT step FROM WorkflowStep step " +
                    "WHERE step.workflowId = :workflowId " +
+                   "AND step.archivedAt IS NULL " +
                    "ORDER BY step.stepOrder ASC",
                WorkflowStep.class
             )
@@ -86,7 +88,8 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
 
             Long total = entityManager.createQuery(
                 "SELECT COUNT(steps) FROM WorkflowStep steps " +
-                "WHERE steps.workflowId = :workflowId",
+                "WHERE steps.workflowId = :workflowId " +
+                "AND steps.archivedAt IS NULL",
                 Long.class
             )
             .setParameter("workflowId", workflowId)
@@ -108,6 +111,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
             return entityManager.createQuery(
                 "SELECT step FROM WorkflowStep step " +
                 "WHERE step.workflowId = :workflowId " +
+                "AND step.archivedAt IS NULL " +
                 "ORDER BY step.stepOrder ASC",
                 WorkflowStep.class
             )
@@ -117,6 +121,47 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
             throw new DatabaseException(
                 "An error occurred whilst retrieving all workflow steps for a workflow",
                 "ERROR_RETRIEVING_WORKFLOW_STEPS",
+                e
+            );
+        }
+    }
+
+    @Override
+    public List<WorkflowStep> findWorkflowStepsByIds(Collection<UUID> stepIds) {
+        if (stepIds == null || stepIds.isEmpty()) return List.of();
+
+        try {
+            return entityManager.createQuery(
+                "SELECT step FROM WorkflowStep step WHERE step.id IN :stepIds",
+                WorkflowStep.class
+            )
+            .setParameter("stepIds", stepIds)
+            .getResultList();
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst retrieving workflow steps by ID",
+                "ERROR_RETRIEVING_WORKFLOW_STEPS",
+                e
+            );
+        }
+    }
+
+    @Override
+    public int archiveWorkflowSteps(Collection<UUID> stepIds, Instant archivedAt) {
+        if (stepIds == null || stepIds.isEmpty()) return 0;
+
+        try {
+            return entityManager.createQuery(
+                "UPDATE WorkflowStep step SET step.archivedAt = :archivedAt " +
+                "WHERE step.id IN :stepIds AND step.archivedAt IS NULL"
+            )
+            .setParameter("archivedAt", archivedAt)
+            .setParameter("stepIds", stepIds)
+            .executeUpdate();
+        } catch (Exception e) {
+            throw new DatabaseException(
+                "An error occurred whilst archiving workflow steps",
+                "ERROR_ARCHIVING_WORKFLOW_STEPS",
                 e
             );
         }
@@ -155,7 +200,7 @@ public class WorkflowStepRepositoryImpl implements WorkflowStepRepositoryCustom 
     public boolean workflowStepExists(UUID workflowId) {
         try {
             Long count = entityManager.createQuery(
-                "SELECT COUNT(step) FROM WorkflowStep step WHERE step.workflowId = :workflowId",
+                "SELECT COUNT(step) FROM WorkflowStep step WHERE step.workflowId = :workflowId AND step.archivedAt IS NULL",
                 Long.class
             ).setParameter("workflowId", workflowId)
             .getSingleResult();

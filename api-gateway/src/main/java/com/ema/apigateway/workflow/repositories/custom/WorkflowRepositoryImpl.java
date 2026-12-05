@@ -112,11 +112,13 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
         try {
             int updated = entityManager.createQuery(
                     "UPDATE Workflow workflow " +
-                        "SET workflow.name = :name, workflow.version = workflow.version + 1 " +
+                        "SET workflow.name = :name, workflow.stepsArchivedAt = :stepsArchivedAt, " +
+                        "workflow.version = workflow.version + 1 " +
                         "WHERE workflow.id = :workflowId " +
                         "AND workflow.userId = :userId " +
                         "AND workflow.version = :version"
                 ).setParameter("name", workflow.getName())
+                .setParameter("stepsArchivedAt", workflow.getStepsArchivedAt())
                 .setParameter("workflowId", workflow.getId())
                 .setParameter("userId", userId)
                 .setParameter("version", workflow.getVersion())

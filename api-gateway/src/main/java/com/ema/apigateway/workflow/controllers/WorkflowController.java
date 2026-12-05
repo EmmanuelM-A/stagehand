@@ -9,8 +9,6 @@ import com.ema.apigateway.responses.SuccessResponse;
 import com.ema.apigateway.workflow.dto.*;
 import com.ema.apigateway.workflow.services.WorkflowService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -114,13 +112,13 @@ public class WorkflowController {
         );
     }
 
-    @PatchMapping("/{workflowId}/steps")
-    public ResponseEntity<SuccessResponse<List<ViewableWorkflowStep>>> updateWorkflowSteps(
+    @PutMapping("/{workflowId}/steps")
+    public ResponseEntity<SuccessResponse<List<ViewableWorkflowStep>>> replaceWorkflowSteps(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
         @PathVariable UUID workflowId,
-        @RequestBody @NotEmpty List<@NotNull @Valid UpdateWorkflowStep> body
+        @Valid @RequestBody ReplaceWorkflowSteps body
     ) {
-        List<ViewableWorkflowStep> updatedSteps = workflowService.updateWorkflowSteps(
+        List<ViewableWorkflowStep> steps = workflowService.replaceWorkflowSteps(
             authenticatedUser.userId(), workflowId, body
         )
         .stream()
@@ -130,7 +128,7 @@ public class WorkflowController {
         return ApiResponse.success(
             HttpStatus.OK,
             "Workflow steps updated successfully",
-            updatedSteps
+            steps
         );
     }
 

@@ -30,6 +30,10 @@ public class Workflow {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "steps_archived_at")
+    @Setter
+    private Instant stepsArchivedAt;
+
     @Version
     @Column(nullable = false)
     @Setter

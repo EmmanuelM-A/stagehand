@@ -1,12 +1,14 @@
 package com.ema.workerservice.integration.steps;
 
 import com.ema.shared.execution.StepType;
+import com.ema.workerservice.execution.entities.JobExecution;
 import com.ema.workerservice.steps.entities.WorkflowStep;
 import com.ema.workerservice.steps.repositories.WorkflowStepRepository;
 import com.ema.workerservice.support.AbstractRepositoryTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,15 +36,19 @@ class WorkflowStepRepositoryTest extends AbstractRepositoryTest {
     }
 
     @Test
-    void list_workflow_steps_for_workflow_should_return_only_that_workflows_steps_in_step_order() {
-        UUID workflowId = fixtures.givenWorkflow();
-        UUID third = fixtures.givenStep(workflowId, 3, StepType.NOTIFY);
-        UUID first = fixtures.givenStep(workflowId, 1, StepType.VALIDATE);
-        UUID second = fixtures.givenStep(workflowId, 2, StepType.TRANSFORM);
-        fixtures.givenStep(fixtures.givenWorkflow(), 1, StepType.VALIDATE);
+    void list_workflow_steps_for_execution_should_return_only_the_runs_steps_in_step_order() {
+        List<JobExecution> jobs = fixtures.givenRun(StepType.VALIDATE, StepType.TRANSFORM, StepType.NOTIFY);
+        UUID workflowId = workflowStepRepository.findWorkflowStepById(jobs.get(0).getStepId()).orElseThrow().getWorkflowId();
+        fixtures.givenStep(workflowId, 0, StepType.VALIDATE);
+        fixtures.givenRun(StepType.VALIDATE);
 
-        assertThat(workflowStepRepository.listWorkflowStepsForWorkflow(workflowId))
+        assertThat(workflowStepRepository.listWorkflowStepsForExecution(jobs.get(0).getExecutionId()))
             .extracting(WorkflowStep::getId)
-            .containsExactly(first, second, third);
+            .containsExactly(jobs.get(0).getStepId(), jobs.get(1).getStepId(), jobs.get(2).getStepId());
+    }
+
+    @Test
+    void list_workflow_steps_for_execution_should_return_empty_for_an_unknown_run() {
+        assertThat(workflowStepRepository.listWorkflowStepsForExecution(UUID.randomUUID())).isEmpty();
     }
 }

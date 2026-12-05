@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,6 +46,8 @@ class WorkflowControllerTest extends AbstractPostgresTest {
     private static final String WORKFLOWS = "/api/v1/workflows";
     private static final String UNKNOWN_ID = "11111111-1111-1111-1111-111111111111";
     private static final String ID = "{id}";
+    private static final String NEW_NOTIFY_STEPS_BODY =
+        "{\"version\":0,\"steps\":[{\"stepType\":\"NOTIFY\",\"config\":\"{\\\"message\\\":\\\"x\\\"}\"}]}";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -54,6 +57,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
     @AfterEach
     @SuppressWarnings("SqlWithoutWhere")
     void cleanUp() {
+        jdbcTemplate.update("DELETE FROM workflow_executions");
         jdbcTemplate.update("DELETE FROM workflow_steps");
         jdbcTemplate.update("DELETE FROM workflows");
         jdbcTemplate.update("DELETE FROM refresh_tokens");
@@ -104,6 +108,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         return switch (method) {
             case "POST" -> post(path).contentType(MediaType.APPLICATION_JSON).content(body);
             case "PATCH" -> patch(path).contentType(MediaType.APPLICATION_JSON).content(body);
+            case "PUT" -> put(path).contentType(MediaType.APPLICATION_JSON).content(body);
             case "DELETE" -> delete(path);
             default -> get(path);
         };
@@ -144,15 +149,12 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         return "{\"newName\":\"" + newName + "\"}";
     }
 
-    private String stepUpdateJson(UUID stepId, Integer newStepOrder, String newConfig) {
-        StringBuilder builder = new StringBuilder("{\"id\":\"").append(stepId).append('"');
-        if (newStepOrder != null) {
-            builder.append(",\"newStepOrder\":").append(newStepOrder);
-        }
-        if (newConfig != null) {
-            builder.append(",\"newConfig\":\"").append(escape(newConfig)).append('"');
-        }
-        return builder.append('}').toString();
+    private String replaceJson(int version, String... steps) {
+        return "{\"version\":" + version + ",\"steps\":[" + String.join(",", steps) + "]}";
+    }
+
+    private String keptStepJson(UUID stepId, String stepType, String config) {
+        return "{\"id\":\"" + stepId + "\",\"stepType\":\"" + stepType + "\",\"config\":\"" + escape(config) + "\"}";
     }
 
     private String escape(String value) {
@@ -181,6 +183,32 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         return jdbcTemplate.queryForList(
             "SELECT id FROM workflow_steps WHERE workflow_id = ? ORDER BY step_order ASC", UUID.class, workflowId
         );
+    }
+
+    private List<UUID> activeStepIdsFor(UUID workflowId) {
+        return jdbcTemplate.queryForList(
+            "SELECT id FROM workflow_steps WHERE workflow_id = ? AND archived_at IS NULL ORDER BY step_order ASC",
+            UUID.class, workflowId
+        );
+    }
+
+    private boolean isArchived(UUID stepId) {
+        return jdbcTemplate.queryForObject(
+            "SELECT archived_at IS NOT NULL FROM workflow_steps WHERE id = ?", Boolean.class, stepId
+        );
+    }
+
+    // Every step row of the workflow, archived ones included, so a test can check that nothing changed.
+    private List<String> stepRows(UUID workflowId) {
+        return jdbcTemplate.queryForList(
+            "SELECT id || ':' || step_order || ':' || step_type || ':' || (archived_at IS NULL) || ':' || CAST(config AS VARCHAR) " +
+                "FROM workflow_steps WHERE workflow_id = ? ORDER BY id",
+            String.class, workflowId
+        );
+    }
+
+    private void insertRun(UUID workflowId, String status) {
+        jdbcTemplate.update("INSERT INTO workflow_executions (workflow_id, status) VALUES (?, ?)", workflowId, status);
     }
 
     private Map<UUID, Integer> stepOrdersById(UUID workflowId) {
@@ -212,7 +240,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             arguments("GET", WORKFLOWS + "/" + UNKNOWN_ID, null),
             arguments("GET", WORKFLOWS + "/" + UNKNOWN_ID + "/steps", null),
             arguments("PATCH", WORKFLOWS + "/" + UNKNOWN_ID, "{\"newName\":\"x\"}"),
-            arguments("PATCH", WORKFLOWS + "/" + UNKNOWN_ID + "/steps", "[{\"id\":\"" + UNKNOWN_ID + "\",\"newStepOrder\":0}]"),
+            arguments("PUT", WORKFLOWS + "/" + UNKNOWN_ID + "/steps", NEW_NOTIFY_STEPS_BODY),
             arguments("DELETE", WORKFLOWS + "/" + UNKNOWN_ID, null)
         );
     }
@@ -222,7 +250,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             arguments("GET", WORKFLOWS + "/" + workflowId, null),
             arguments("GET", WORKFLOWS + "/" + workflowId + "/steps", null),
             arguments("PATCH", WORKFLOWS + "/" + workflowId, "{\"newName\":\"hijacked\"}"),
-            arguments("PATCH", WORKFLOWS + "/" + workflowId + "/steps", "[{\"id\":\"" + UNKNOWN_ID + "\",\"newStepOrder\":5}]"),
+            arguments("PUT", WORKFLOWS + "/" + workflowId + "/steps", NEW_NOTIFY_STEPS_BODY),
             arguments("DELETE", WORKFLOWS + "/" + workflowId, null)
         );
     }
@@ -270,6 +298,25 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             arguments("report-blank-group-by", "GENERATE_REPORT", "{\"groupBy\":\"  \"}"),
             arguments("notify-message-too-long", "NOTIFY", "{\"message\":\"" + "a".repeat(1001) + "\"}")
         );
+    }
+
+    private static Stream<Arguments> invalidReplaceBodies() {
+        String step = "{\"stepType\":\"VALIDATE\",\"config\":\"{}\"}";
+        return Stream.of(
+            arguments("missing-version", "{\"steps\":[" + step + "]}"),
+            arguments("missing-steps", "{\"version\":0}"),
+            arguments("empty-steps", "{\"version\":0,\"steps\":[]}"),
+            arguments("null-step-element", "{\"version\":0,\"steps\":[null]}"),
+            arguments("missing-step-type", "{\"version\":0,\"steps\":[{\"config\":\"{}\"}]}"),
+            arguments("unknown-step-type", "{\"version\":0,\"steps\":[{\"stepType\":\"UNKNOWN_TYPE\",\"config\":\"{}\"}]}"),
+            arguments("non-uuid-step-id", "{\"version\":0,\"steps\":[{\"id\":\"nope\",\"stepType\":\"VALIDATE\",\"config\":\"{}\"}]}"),
+            arguments("malformed-json", "{\"version\": "),
+            arguments("empty-body", "")
+        );
+    }
+
+    private static Stream<Arguments> activeRunStatuses() {
+        return Stream.of(arguments("PENDING"), arguments("RUNNING"));
     }
 
     private static Stream<Arguments> invalidNewNames() {
@@ -644,159 +691,259 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         assertThat(storedName(workflowId)).isEqualTo("original");
     }
 
-    // UPDATE STEPS
+    // REPLACE STEPS
 
     @Test
-    void swapping_two_step_orders_should_return_200_and_persist_both_orders() throws Exception {
-        Session session = registerAndLogin("workflow-steps-swap@example.com");
-        UUID workflowId = createWorkflow(session, "swap", 2);
+    void reordering_steps_should_return_200_keep_their_ids_and_return_them_in_the_new_order() throws Exception {
+        Session session = registerAndLogin("workflow-steps-reorder@example.com");
+        UUID workflowId = createWorkflow(session, "reorder", 2);
         List<UUID> stepIds = stepIdsFor(workflowId);
-        UUID first = stepIds.get(0);
-        UUID second = stepIds.get(1);
+        UUID validate = stepIds.get(0);
+        UUID transform = stepIds.get(1);
 
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(first, 1, null) + "," + stepUpdateJson(second, 0, null) + "]"))
-            .andExpect(status().isOk());
+                .content(replaceJson(0,
+                    keptStepJson(transform, "TRANSFORM", configFor("TRANSFORM")),
+                    keptStepJson(validate, "VALIDATE", configFor("VALIDATE"))
+                )))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(2))
+            .andExpect(jsonPath("$.data[0].id").value(transform.toString()))
+            .andExpect(jsonPath("$.data[0].stepOrder").value(0))
+            .andExpect(jsonPath("$.data[0].stepType").value("TRANSFORM"))
+            .andExpect(jsonPath("$.data[0].config").exists())
+            .andExpect(jsonPath("$.data[1].id").value(validate.toString()))
+            .andExpect(jsonPath("$.data[1].stepOrder").value(1));
 
-        assertThat(stepOrdersById(workflowId)).containsOnly(
-            Map.entry(first, 1),
-            Map.entry(second, 0)
-        );
+        assertThat(stepOrdersById(workflowId)).containsOnly(Map.entry(transform, 0), Map.entry(validate, 1));
+        assertThat(storedVersion(workflowId)).isEqualTo(1);
     }
 
     @Test
-    void updating_only_a_steps_config_should_persist_it_and_keep_every_order() throws Exception {
+    void changing_only_a_steps_config_should_persist_it_and_keep_every_order() throws Exception {
         Session session = registerAndLogin("workflow-steps-config@example.com");
         UUID workflowId = createWorkflow(session, "config only", 2);
         Map<UUID, Integer> ordersBefore = stepOrdersById(workflowId);
-        UUID stepId = stepIdsFor(workflowId).get(0);
+        List<UUID> stepIds = stepIdsFor(workflowId);
 
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(stepId, null, "{\"requiredColumns\":[\"updated-cfg\"]}") + "]"))
+                .content(replaceJson(0,
+                    keptStepJson(stepIds.get(0), "VALIDATE", "{\"requiredColumns\":[\"updated-cfg\"]}"),
+                    keptStepJson(stepIds.get(1), "TRANSFORM", configFor("TRANSFORM"))
+                )))
             .andExpect(status().isOk());
 
-        assertThat(storedConfig(stepId)).contains("updated-cfg");
+        assertThat(storedConfig(stepIds.get(0))).contains("updated-cfg");
         assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
     }
 
     @Test
-    void an_invalid_step_config_update_should_return_400_and_change_nothing() throws Exception {
+    void adding_and_removing_steps_should_archive_the_removed_ones_and_list_only_active_steps() throws Exception {
+        Session session = registerAndLogin("workflow-steps-add-remove@example.com");
+        UUID workflowId = createWorkflow(session, "add and remove", 2);
+        List<UUID> stepIds = stepIdsFor(workflowId);
+        UUID validate = stepIds.get(0);
+        UUID transform = stepIds.get(1);
+
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(replaceJson(0,
+                    keptStepJson(validate, "VALIDATE", configFor("VALIDATE")),
+                    stepJson("NOTIFY", configFor("NOTIFY"))
+                )))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(2))
+            .andExpect(jsonPath("$.data[1].stepType").value("NOTIFY"));
+
+        assertThat(stepCount(workflowId)).isEqualTo(3);
+        assertThat(isArchived(transform)).isTrue();
+        assertThat(isArchived(validate)).isFalse();
+
+        mockMvc.perform(authed(get(WORKFLOWS + "/{id}/steps", workflowId), session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.totalElements").value(2))
+            .andExpect(jsonPath("$.data.content[0].id").value(validate.toString()))
+            .andExpect(jsonPath("$.data.content[1].stepType").value("NOTIFY"));
+    }
+
+    @Test
+    void changing_a_steps_type_should_archive_it_and_add_a_new_step() throws Exception {
+        Session session = registerAndLogin("workflow-steps-type-change@example.com");
+        UUID workflowId = createWorkflow(session, "type change", 1);
+        UUID original = stepIdsFor(workflowId).get(0);
+
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(replaceJson(0, keptStepJson(original, "NOTIFY", configFor("NOTIFY")))))
+            .andExpect(status().isOk());
+
+        assertThat(isArchived(original)).isTrue();
+        List<UUID> active = activeStepIdsFor(workflowId);
+        assertThat(active).hasSize(1).doesNotContain(original);
+    }
+
+    @Test
+    void a_stale_version_should_return_409_and_change_nothing() throws Exception {
+        Session session = registerAndLogin("workflow-steps-stale@example.com");
+        UUID workflowId = createWorkflow(session, "stale", 2);
+        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(renameJson("renamed")))
+            .andExpect(status().isOk());
+        List<String> rowsBefore = stepRows(workflowId);
+
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(replaceJson(0, stepJson("NOTIFY", configFor("NOTIFY")))))
+            .andExpect(status().isConflict());
+
+        assertThat(stepRows(workflowId)).isEqualTo(rowsBefore);
+        assertThat(storedVersion(workflowId)).isEqualTo(1);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("activeRunStatuses")
+    void replacing_steps_while_a_run_is_active_should_return_409_and_change_nothing(String runStatus) throws Exception {
+        Session session = registerAndLogin("workflow-steps-active-run@example.com");
+        UUID workflowId = createWorkflow(session, "active run", 2);
+        insertRun(workflowId, runStatus);
+        List<String> rowsBefore = stepRows(workflowId);
+
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(replaceJson(0, stepJson("NOTIFY", configFor("NOTIFY")))))
+            .andExpect(status().isConflict());
+
+        assertThat(stepRows(workflowId)).isEqualTo(rowsBefore);
+        assertThat(storedVersion(workflowId)).isZero();
+    }
+
+    @Test
+    void replacing_steps_after_runs_have_finished_should_return_200() throws Exception {
+        Session session = registerAndLogin("workflow-steps-finished-runs@example.com");
+        UUID workflowId = createWorkflow(session, "finished runs", 1);
+        insertRun(workflowId, "COMPLETED");
+        insertRun(workflowId, "FAILED");
+        insertRun(workflowId, "CANCELLED");
+
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(replaceJson(0, stepJson("NOTIFY", configFor("NOTIFY")))))
+            .andExpect(status().isOk());
+
+        assertThat(activeStepIdsFor(workflowId)).hasSize(1);
+    }
+
+    @Test
+    void an_invalid_step_config_should_return_400_and_change_nothing() throws Exception {
         Session session = registerAndLogin("workflow-steps-invalid-config@example.com");
         UUID workflowId = createWorkflow(session, "invalid config", 2);
         List<UUID> stepIds = stepIdsFor(workflowId);
-        Map<UUID, Integer> ordersBefore = stepOrdersById(workflowId);
-        String configBefore = storedConfig(stepIds.get(1));
+        List<String> rowsBefore = stepRows(workflowId);
 
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(stepIds.get(0), 5, null) + ","
-                    + stepUpdateJson(stepIds.get(1), null, "{\"operations\":[]}") + "]"))
+                .content(replaceJson(0,
+                    keptStepJson(stepIds.get(1), "TRANSFORM", configFor("TRANSFORM")),
+                    keptStepJson(stepIds.get(0), "VALIDATE", "{\"maxRows\":0}")
+                )))
             .andExpect(status().isBadRequest());
 
-        assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
-        assertThat(storedConfig(stepIds.get(1))).isEqualTo(configBefore);
+        assertThat(stepRows(workflowId)).isEqualTo(rowsBefore);
+        assertThat(storedVersion(workflowId)).isZero();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidReplaceBodies")
+    void an_invalid_replace_body_should_return_400_and_change_nothing(String label, String body) throws Exception {
+        Session session = registerAndLogin("workflow-steps-invalid-body@example.com");
+        UUID workflowId = createWorkflow(session, "invalid body", 1);
+        List<String> rowsBefore = stepRows(workflowId);
+
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isBadRequest());
+
+        assertThat(stepRows(workflowId)).isEqualTo(rowsBefore);
+        assertThat(storedVersion(workflowId)).isZero();
     }
 
     @Test
-    void updating_a_step_from_another_workflow_should_return_404_and_change_neither_workflow() throws Exception {
+    void a_step_from_another_workflow_should_return_404_and_change_neither_workflow() throws Exception {
         Session session = registerAndLogin("workflow-steps-foreign@example.com");
         UUID targetId = createWorkflow(session, "target", 1);
         UUID otherId = createWorkflow(session, "other", 1);
         UUID foreignStepId = stepIdsFor(otherId).get(0);
-        Map<UUID, Integer> targetBefore = stepOrdersById(targetId);
+        List<String> targetBefore = stepRows(targetId);
+        List<String> otherBefore = stepRows(otherId);
 
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", targetId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", targetId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(foreignStepId, 7, null) + "]"))
+                .content(replaceJson(0, keptStepJson(foreignStepId, "VALIDATE", configFor("VALIDATE")))))
             .andExpect(status().isNotFound());
 
-        assertThat(stepOrdersById(otherId)).containsOnly(Map.entry(foreignStepId, 0));
-        assertThat(stepOrdersById(targetId)).isEqualTo(targetBefore);
+        assertThat(stepRows(targetId)).isEqualTo(targetBefore);
+        assertThat(stepRows(otherId)).isEqualTo(otherBefore);
     }
 
     @Test
-    void updating_an_unknown_step_should_return_404_and_roll_back_the_other_updates() throws Exception {
+    void an_unknown_step_should_return_404_and_change_nothing() throws Exception {
         Session session = registerAndLogin("workflow-steps-unknown@example.com");
         UUID workflowId = createWorkflow(session, "unknown step", 2);
-        UUID realStepId = stepIdsFor(workflowId).get(0);
-        Map<UUID, Integer> ordersBefore = stepOrdersById(workflowId);
+        List<UUID> stepIds = stepIdsFor(workflowId);
+        List<String> rowsBefore = stepRows(workflowId);
 
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(realStepId, 9, null) + "," + stepUpdateJson(UUID.fromString(UNKNOWN_ID), 0, null) + "]"))
+                .content(replaceJson(0,
+                    keptStepJson(stepIds.get(1), "TRANSFORM", configFor("TRANSFORM")),
+                    keptStepJson(UUID.fromString(UNKNOWN_ID), "VALIDATE", configFor("VALIDATE"))
+                )))
             .andExpect(status().isNotFound());
 
-        assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
+        assertThat(stepRows(workflowId)).isEqualTo(rowsBefore);
     }
 
     @Test
-    void an_empty_step_update_list_should_return_400() throws Exception {
-        Session session = registerAndLogin("workflow-steps-empty@example.com");
-        UUID workflowId = createWorkflow(session, "empty list", 1);
+    void an_archived_step_should_return_404_and_change_nothing() throws Exception {
+        Session session = registerAndLogin("workflow-steps-archived@example.com");
+        UUID workflowId = createWorkflow(session, "archived step", 1);
+        UUID original = stepIdsFor(workflowId).get(0);
 
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[]"))
-            .andExpect(status().isBadRequest());
-    }
+                .content(replaceJson(0, stepJson("NOTIFY", configFor("NOTIFY")))))
+            .andExpect(status().isOk());
+        List<String> rowsBefore = stepRows(workflowId);
 
-    @Test
-    void a_step_update_without_an_id_should_return_400_and_change_nothing() throws Exception {
-        Session session = registerAndLogin("workflow-steps-no-id@example.com");
-        UUID workflowId = createWorkflow(session, "no id", 2);
-        Map<UUID, Integer> ordersBefore = stepOrdersById(workflowId);
-
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[{\"newStepOrder\":1}]"))
-            .andExpect(status().isBadRequest());
+                .content(replaceJson(1, keptStepJson(original, "VALIDATE", configFor("VALIDATE")))))
+            .andExpect(status().isNotFound());
 
-        assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
+        assertThat(stepRows(workflowId)).isEqualTo(rowsBefore);
+        assertThat(storedVersion(workflowId)).isEqualTo(1);
     }
 
     @Test
-    void a_negative_step_order_should_return_400_and_change_nothing() throws Exception {
-        Session session = registerAndLogin("workflow-steps-negative@example.com");
-        UUID workflowId = createWorkflow(session, "negative", 2);
-        Map<UUID, Integer> ordersBefore = stepOrdersById(workflowId);
-
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(stepIdsFor(workflowId).get(0), -1, null) + "]"))
-            .andExpect(status().isBadRequest());
-
-        assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
-    }
-
-    @Test
-    void duplicate_step_orders_should_return_400_and_change_nothing() throws Exception {
+    void a_step_listed_twice_should_return_400_and_change_nothing() throws Exception {
         Session session = registerAndLogin("workflow-steps-duplicate@example.com");
-        UUID workflowId = createWorkflow(session, "duplicate", 2);
-        List<UUID> stepIds = stepIdsFor(workflowId);
-        Map<UUID, Integer> ordersBefore = stepOrdersById(workflowId);
+        UUID workflowId = createWorkflow(session, "duplicate", 1);
+        UUID stepId = stepIdsFor(workflowId).get(0);
+        List<String> rowsBefore = stepRows(workflowId);
 
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(stepIds.get(0), 1, null) + "," + stepUpdateJson(stepIds.get(1), 1, null) + "]"))
+                .content(replaceJson(0,
+                    keptStepJson(stepId, "VALIDATE", configFor("VALIDATE")),
+                    keptStepJson(stepId, "VALIDATE", configFor("VALIDATE"))
+                )))
             .andExpect(status().isBadRequest());
 
-        assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
-    }
-
-    @Test
-    void a_step_order_that_collides_with_an_untouched_step_should_return_400_and_change_nothing() throws Exception {
-        Session session = registerAndLogin("workflow-steps-collide@example.com");
-        UUID workflowId = createWorkflow(session, "collide", 3);
-        Map<UUID, Integer> ordersBefore = stepOrdersById(workflowId);
-
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(stepIdsFor(workflowId).get(0), 2, null) + "]"))
-            .andExpect(status().isBadRequest());
-
-        assertThat(stepOrdersById(workflowId)).isEqualTo(ordersBefore);
+        assertThat(stepRows(workflowId)).isEqualTo(rowsBefore);
     }
 
     // DELETE
@@ -845,9 +992,12 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             .andExpect(status().isOk());
 
         List<UUID> stepIds = stepIdsFor(workflowId);
-        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}/steps", workflowId), session)
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("[" + stepUpdateJson(stepIds.get(0), 1, null) + "," + stepUpdateJson(stepIds.get(1), 0, null) + "]"))
+                .content(replaceJson(1,
+                    keptStepJson(stepIds.get(1), "TRANSFORM", configFor("TRANSFORM")),
+                    keptStepJson(stepIds.get(0), "VALIDATE", configFor("VALIDATE"))
+                )))
             .andExpect(status().isOk());
 
         mockMvc.perform(authed(get(WORKFLOWS + "/{id}/steps", workflowId), session))

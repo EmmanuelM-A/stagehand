@@ -31,4 +31,9 @@ public interface WorkflowExecutionRepositoryCustom {
      * @return A page of workflow executions for the given workflow, newest first.
      */
     Page<WorkflowExecution> listWorkflowExecutionsForWorkflow(@NotNull UUID workflowId, @NotNull Pageable pageable);
+
+    /**
+     * Checks whether a workflow has an execution that is still PENDING or RUNNING.
+     */
+    boolean hasActiveExecutionForWorkflow(@NotNull UUID workflowId);
 }

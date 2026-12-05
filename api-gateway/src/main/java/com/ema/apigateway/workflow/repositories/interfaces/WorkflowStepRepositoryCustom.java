@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,7 +30,7 @@ public interface WorkflowStepRepositoryCustom {
     Optional<WorkflowStep> findWorkflowStepById(@NotNull UUID workflowId);
 
     /**
-     * Finds WorkflowStep entities associated with a specific Workflow ID with pagination.
+     * Finds the active (not archived) WorkflowStep entities of a specific Workflow ID with pagination.
      * @param workflowId The UUID of the Workflow whose steps are to be retrieved.
      * @param pageable Pageable object for pagination and sorting.
      * @return List of paginated WorkflowStep entities associated with the specified Workflow ID.
@@ -36,11 +38,22 @@ public interface WorkflowStepRepositoryCustom {
     Page<WorkflowStep> listWorkflowStepsForWorkflow(@NotNull UUID workflowId, @NotNull Pageable pageable);
 
     /**
-     * Finds all WorkflowStep entities associated with a specific Workflow ID without pagination.
+     * Finds all active (not archived) WorkflowStep entities of a specific Workflow ID without pagination.
      * @param workflowId The UUID of the Workflow whose steps are to be retrieved.
      * @return List of all WorkflowStep entities associated with the specified Workflow ID.
      */
     List<WorkflowStep> listWorkflowStepsForWorkflow(@NotNull UUID workflowId);
+
+    /**
+     * Finds WorkflowStep entities by their IDs, including archived ones.
+     */
+    List<WorkflowStep> findWorkflowStepsByIds(Collection<UUID> stepIds);
+
+    /**
+     * Archives the given WorkflowStep entities, so they no longer belong to their workflow's active steps.
+     * @return The number of WorkflowStep entities archived.
+     */
+    int archiveWorkflowSteps(Collection<UUID> stepIds, @NotNull Instant archivedAt);
 
     /**
      * Updates multiple WorkflowStep entities in the database.
@@ -51,7 +64,7 @@ public interface WorkflowStepRepositoryCustom {
     List<WorkflowStep> updateMany(List<WorkflowStep> updatedWorkflowSteps, @NotNull UUID workflowId);
 
     /**
-     * Checks if any WorkflowStep exists for a given Workflow ID.
+     * Checks if any active (not archived) WorkflowStep exists for a given Workflow ID.
      * @param workflowId The UUID of the Workflow to check for existing steps.
      * @return True if at least one WorkflowStep exists for the specified Workflow ID, false otherwise.
      */
