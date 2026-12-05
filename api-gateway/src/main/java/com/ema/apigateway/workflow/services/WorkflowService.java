@@ -151,10 +151,7 @@ public class WorkflowService {
 
         Page<WorkflowStep> steps = workflowStepRepository.listWorkflowStepsForWorkflow(workflowId, pageable);
 
-        return steps.map(step -> new ViewableWorkflowStep(
-            step.getStepOrder(),
-            step.getStepType()
-        ));
+        return steps.map(ViewableWorkflowStep::toViewable);
     }
 
     @Transactional

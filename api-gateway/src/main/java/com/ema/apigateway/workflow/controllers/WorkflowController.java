@@ -121,11 +121,11 @@ public class WorkflowController {
         @RequestBody @NotEmpty List<@NotNull @Valid UpdateWorkflowStep> body
     ) {
         List<ViewableWorkflowStep> updatedSteps = workflowService.updateWorkflowSteps(
-                authenticatedUser.userId(), workflowId, body
-            )
-            .stream()
-            .map(step -> new ViewableWorkflowStep(step.getStepOrder(), step.getStepType()))
-            .toList();
+            authenticatedUser.userId(), workflowId, body
+        )
+        .stream()
+        .map(ViewableWorkflowStep::toViewable)
+        .toList();
 
         return ApiResponse.success(
             HttpStatus.OK,
