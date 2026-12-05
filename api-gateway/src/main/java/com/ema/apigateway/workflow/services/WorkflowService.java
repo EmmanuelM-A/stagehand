@@ -160,6 +160,23 @@ public class WorkflowService {
         return steps.map(ViewableWorkflowStep::toViewable);
     }
 
+    public List<ViewableWorkflowStep> getAllStepsForWorkflow(UUID workflowId, UUID userId) {
+        verifyUserExists(userId);
+
+        Workflow workflow = verifyWorkflowExists(workflowId);
+
+        if (!workflow.getUserId().equals(userId)) {
+            throw new ForbiddenException(
+                "User does not have permission to access this workflow",
+                "WORKFLOW_ACCESS_DENIED"
+            );
+        }
+
+        return workflowStepRepository.listWorkflowStepsForWorkflow(workflowId).stream()
+            .map(ViewableWorkflowStep::toViewable)
+            .toList();
+    }
+
     @Transactional
     public ViewableWorkflow updateWorkflow(UpdateWorkflow data, UUID userId, UUID workflowId) {
         if (data == null) {
@@ -183,6 +200,9 @@ public class WorkflowService {
         if (data.newName().isPresent()) {
             workflow.setName(data.newName().get());
         }
+
+        // Fails with a conflict when the client edited an older version of the workflow.
+        workflow.setVersion(data.version());
 
         Workflow updatedWorkflow = workflowRepository.updateWorkflow(
             workflow, userId

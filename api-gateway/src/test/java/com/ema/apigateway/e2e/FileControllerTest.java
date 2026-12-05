@@ -214,7 +214,7 @@ class FileControllerTest extends AbstractStorageTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(1))
             .andExpect(jsonPath("$.data.content[0].originalFilename").value("alice.csv"))
-            .andExpect(jsonPath("$.data.totalElements").value(1));
+            .andExpect(jsonPath("$.data.page.totalElements").value(1));
     }
 
     // GET

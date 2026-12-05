@@ -71,9 +71,10 @@ All endpoints are under `/api/v1`. Everything except register, login and refresh
 | POST | `/workflows` | Create a workflow with its steps |
 | GET | `/workflows` | List your workflows (paged) |
 | GET | `/workflows/{id}` | Get a workflow |
-| GET | `/workflows/{id}/steps` | Get a workflow's steps |
-| PATCH | `/workflows/{id}` | Rename a workflow |
-| PUT | `/workflows/{id}/steps` | Replace a workflow's steps (removed steps are archived) |
+| GET | `/workflows/{id}/steps` | Get a workflow's steps (paged) |
+| GET | `/workflows/{id}/all-steps` | Get all of a workflow's steps |
+| PATCH | `/workflows/{id}` | Rename a workflow (needs the current `version`) |
+| PUT | `/workflows/{id}/steps` | Replace a workflow's steps (needs the current `version`; removed steps are archived) |
 | DELETE | `/workflows/{id}` | Delete a workflow |
 | POST | `/workflows/{id}/executions` | Start a run, optionally with an input file |
 | GET | `/workflows/{id}/executions` | Run history for a workflow |

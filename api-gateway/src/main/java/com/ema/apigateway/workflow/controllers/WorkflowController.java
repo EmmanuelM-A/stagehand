@@ -95,6 +95,22 @@ public class WorkflowController {
         );
     }
 
+    @GetMapping("/{workflowId}/all-steps")
+    public ResponseEntity<SuccessResponse<List<ViewableWorkflowStep>>> listAllWorkflowStepsForWorkflow(
+        @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+        @PathVariable UUID workflowId
+    ) {
+        List<ViewableWorkflowStep> steps = workflowService.getAllStepsForWorkflow(
+            workflowId, authenticatedUser.userId()
+        );
+
+        return ApiResponse.success(
+            HttpStatus.OK,
+            "Workflow steps retrieved successfully",
+            steps
+        );
+    }
+
     @PatchMapping("/{workflowId}")
     public ResponseEntity<SuccessResponse<ViewableWorkflow>> updateWorkflow(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -133,16 +149,13 @@ public class WorkflowController {
     }
 
     @DeleteMapping("/{workflowId}")
-    public ResponseEntity<SuccessResponse<Void>> deleteWorkflow(
+    public ResponseEntity<Void> deleteWorkflow(
         @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
         @PathVariable UUID workflowId
     ) {
         workflowService.deleteWorkflow(workflowId, authenticatedUser.userId());
 
-        return ApiResponse.success(
-            HttpStatus.NO_CONTENT,
-            "Workflow deleted successfully"
-        );
+        return ResponseEntity.noContent().build();
     }
 
     // /////////////////////// Workflow Execution Endpoints ///////////////////////

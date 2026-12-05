@@ -145,8 +145,8 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         };
     }
 
-    private String renameJson(String newName) {
-        return "{\"newName\":\"" + newName + "\"}";
+    private String renameJson(String newName, int version) {
+        return "{\"newName\":\"" + newName + "\",\"version\":" + version + "}";
     }
 
     private String replaceJson(int version, String... steps) {
@@ -239,7 +239,8 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             arguments("GET", WORKFLOWS, null),
             arguments("GET", WORKFLOWS + "/" + UNKNOWN_ID, null),
             arguments("GET", WORKFLOWS + "/" + UNKNOWN_ID + "/steps", null),
-            arguments("PATCH", WORKFLOWS + "/" + UNKNOWN_ID, "{\"newName\":\"x\"}"),
+            arguments("GET", WORKFLOWS + "/" + UNKNOWN_ID + "/all-steps", null),
+            arguments("PATCH", WORKFLOWS + "/" + UNKNOWN_ID, "{\"newName\":\"x\",\"version\":0}"),
             arguments("PUT", WORKFLOWS + "/" + UNKNOWN_ID + "/steps", NEW_NOTIFY_STEPS_BODY),
             arguments("DELETE", WORKFLOWS + "/" + UNKNOWN_ID, null)
         );
@@ -249,7 +250,8 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         return Stream.of(
             arguments("GET", WORKFLOWS + "/" + workflowId, null),
             arguments("GET", WORKFLOWS + "/" + workflowId + "/steps", null),
-            arguments("PATCH", WORKFLOWS + "/" + workflowId, "{\"newName\":\"hijacked\"}"),
+            arguments("GET", WORKFLOWS + "/" + workflowId + "/all-steps", null),
+            arguments("PATCH", WORKFLOWS + "/" + workflowId, "{\"newName\":\"hijacked\",\"version\":0}"),
             arguments("PUT", WORKFLOWS + "/" + workflowId + "/steps", NEW_NOTIFY_STEPS_BODY),
             arguments("DELETE", WORKFLOWS + "/" + workflowId, null)
         );
@@ -526,7 +528,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             .andExpect(jsonPath("$.data.content.length()").value(1))
             .andExpect(jsonPath("$.data.content[0].name").value("alice workflow"))
             .andExpect(jsonPath("$.data.content[0].userId").value(alice.userId().toString()))
-            .andExpect(jsonPath("$.data.totalElements").value(1));
+            .andExpect(jsonPath("$.data.page.totalElements").value(1));
     }
 
     @Test
@@ -539,13 +541,13 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         MvcResult first = mockMvc.perform(authed(get(WORKFLOWS), session).param("page", "0").param("size", "2"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(2))
-            .andExpect(jsonPath("$.data.totalElements").value(3))
+            .andExpect(jsonPath("$.data.page.totalElements").value(3))
             .andReturn();
 
         MvcResult second = mockMvc.perform(authed(get(WORKFLOWS), session).param("page", "1").param("size", "2"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(1))
-            .andExpect(jsonPath("$.data.totalElements").value(3))
+            .andExpect(jsonPath("$.data.page.totalElements").value(3))
             .andReturn();
 
         List<String> names = new ArrayList<>(JsonPath.read(first.getResponse().getContentAsString(), "$.data.content[*].name"));
@@ -563,7 +565,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         mockMvc.perform(authed(get(WORKFLOWS), session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(10))
-            .andExpect(jsonPath("$.data.totalElements").value(12));
+            .andExpect(jsonPath("$.data.page.totalElements").value(12));
     }
 
     @Test
@@ -573,7 +575,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         mockMvc.perform(authed(get(WORKFLOWS), session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(0))
-            .andExpect(jsonPath("$.data.totalElements").value(0));
+            .andExpect(jsonPath("$.data.page.totalElements").value(0));
     }
 
     // LIST STEPS
@@ -587,7 +589,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         mockMvc.perform(authed(get(WORKFLOWS + "/{id}/steps", workflowId), session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(3))
-            .andExpect(jsonPath("$.data.totalElements").value(3))
+            .andExpect(jsonPath("$.data.page.totalElements").value(3))
             .andExpect(jsonPath("$.data.content[0].stepOrder").value(0))
             .andExpect(jsonPath("$.data.content[0].stepType").value("VALIDATE"))
             .andExpect(jsonPath("$.data.content[1].stepOrder").value(1))
@@ -604,7 +606,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         mockMvc.perform(authed(get(WORKFLOWS + "/{id}/steps", workflowId), session).param("page", "1").param("size", "2"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(2))
-            .andExpect(jsonPath("$.data.totalElements").value(5))
+            .andExpect(jsonPath("$.data.page.totalElements").value(5))
             .andExpect(jsonPath("$.data.content[0].stepOrder").value(2))
             .andExpect(jsonPath("$.data.content[1].stepOrder").value(3));
 
@@ -612,6 +614,58 @@ class WorkflowControllerTest extends AbstractPostgresTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(1))
             .andExpect(jsonPath("$.data.content[0].stepOrder").value(4));
+    }
+
+    @Test
+    void a_page_should_carry_its_metadata_under_page() throws Exception {
+        Session session = registerAndLogin("workflow-page-shape@example.com");
+        UUID workflowId = createWorkflow(session, "page shape", 5);
+
+        mockMvc.perform(authed(get(WORKFLOWS + "/{id}/steps", workflowId), session).param("page", "1").param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.page.size").value(2))
+            .andExpect(jsonPath("$.data.page.number").value(1))
+            .andExpect(jsonPath("$.data.page.totalElements").value(5))
+            .andExpect(jsonPath("$.data.page.totalPages").value(3))
+            .andExpect(jsonPath("$.data.pageable").doesNotExist())
+            .andExpect(jsonPath("$.data.totalElements").doesNotExist());
+    }
+
+    // LIST ALL STEPS
+
+    @Test
+    void list_all_steps_should_return_every_step_in_order_as_a_plain_list() throws Exception {
+        Session session = registerAndLogin("workflow-all-steps@example.com");
+        UUID workflowId = createWorkflow(session, "many steps", 12);
+        createWorkflow(session, "other steps", 2);
+        List<UUID> stepIds = stepIdsFor(workflowId);
+
+        mockMvc.perform(authed(get(WORKFLOWS + "/{id}/all-steps", workflowId), session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(12))
+            .andExpect(jsonPath("$.data[0].id").value(stepIds.get(0).toString()))
+            .andExpect(jsonPath("$.data[0].stepOrder").value(0))
+            .andExpect(jsonPath("$.data[0].stepType").value("VALIDATE"))
+            .andExpect(jsonPath("$.data[0].config").exists())
+            .andExpect(jsonPath("$.data[11].stepOrder").value(11))
+            .andExpect(jsonPath("$.data[11].id").value(stepIds.get(11).toString()));
+    }
+
+    @Test
+    void list_all_steps_should_leave_out_archived_steps() throws Exception {
+        Session session = registerAndLogin("workflow-all-steps-archived@example.com");
+        UUID workflowId = createWorkflow(session, "archived", 2);
+        UUID kept = stepIdsFor(workflowId).get(0);
+
+        mockMvc.perform(authed(put(WORKFLOWS + "/{id}/steps", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(replaceJson(0, keptStepJson(kept, "VALIDATE", configFor("VALIDATE")))))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(authed(get(WORKFLOWS + "/{id}/all-steps", workflowId), session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(1))
+            .andExpect(jsonPath("$.data[0].id").value(kept.toString()));
     }
 
     // RENAME
@@ -623,7 +677,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
 
         mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(renameJson("new name")))
+                .content(renameJson("new name", 0)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.id").value(workflowId.toString()))
             .andExpect(jsonPath("$.data.name").value("new name"))
@@ -638,10 +692,11 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         Session session = registerAndLogin("workflow-rename-twice@example.com");
         UUID workflowId = createWorkflow(session, "v0", 1);
 
-        for (String name : List.of("v1", "v2")) {
+        List<String> names = List.of("v1", "v2");
+        for (int version = 0; version < names.size(); version++) {
             mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(renameJson(name)))
+                    .content(renameJson(names.get(version), version)))
                 .andExpect(status().isOk());
         }
 
@@ -657,7 +712,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
 
         mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(renameJson(newName)))
+                .content(renameJson(newName, 0)))
             .andExpect(status().isBadRequest());
 
         assertThat(storedName(workflowId)).isEqualTo("keep me");
@@ -671,11 +726,43 @@ class WorkflowControllerTest extends AbstractPostgresTest {
 
         mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"))
+                .content("{\"version\":0}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.name").value("original"));
 
         assertThat(storedName(workflowId)).isEqualTo("original");
+    }
+
+    @Test
+    void rename_with_a_stale_version_should_return_409_and_keep_the_name() throws Exception {
+        Session session = registerAndLogin("workflow-rename-stale@example.com");
+        UUID workflowId = createWorkflow(session, "original", 1);
+        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(renameJson("first", 0)))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(renameJson("stale", 0)))
+            .andExpect(status().isConflict());
+
+        assertThat(storedName(workflowId)).isEqualTo("first");
+        assertThat(storedVersion(workflowId)).isEqualTo(1);
+    }
+
+    @Test
+    void rename_without_a_version_should_return_400_and_keep_the_name() throws Exception {
+        Session session = registerAndLogin("workflow-rename-no-version@example.com");
+        UUID workflowId = createWorkflow(session, "original", 1);
+
+        mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"newName\":\"changed\"}"))
+            .andExpect(status().isBadRequest());
+
+        assertThat(storedName(workflowId)).isEqualTo("original");
+        assertThat(storedVersion(workflowId)).isZero();
     }
 
     @Test
@@ -763,7 +850,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
 
         mockMvc.perform(authed(get(WORKFLOWS + "/{id}/steps", workflowId), session))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalElements").value(2))
+            .andExpect(jsonPath("$.data.page.totalElements").value(2))
             .andExpect(jsonPath("$.data.content[0].id").value(validate.toString()))
             .andExpect(jsonPath("$.data.content[1].stepType").value("NOTIFY"));
     }
@@ -790,7 +877,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         UUID workflowId = createWorkflow(session, "stale", 2);
         mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(renameJson("renamed")))
+                .content(renameJson("renamed", 0)))
             .andExpect(status().isOk());
         List<String> rowsBefore = stepRows(workflowId);
 
@@ -954,8 +1041,11 @@ class WorkflowControllerTest extends AbstractPostgresTest {
         UUID doomedId = createWorkflow(session, "delete me", 2);
         UUID keptId = createWorkflow(session, "keep me", 2);
 
-        mockMvc.perform(authed(delete(WORKFLOWS + "/{id}", doomedId), session))
-            .andExpect(status().isNoContent());
+        MvcResult result = mockMvc.perform(authed(delete(WORKFLOWS + "/{id}", doomedId), session))
+            .andExpect(status().isNoContent())
+            .andReturn();
+
+        assertThat(result.getResponse().getContentAsString()).isEmpty();
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM workflows WHERE id = ?", Integer.class, doomedId)).isZero();
         assertThat(stepCount(doomedId)).isZero();
@@ -988,7 +1078,7 @@ class WorkflowControllerTest extends AbstractPostgresTest {
 
         mockMvc.perform(authed(patch(WORKFLOWS + "/{id}", workflowId), session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(renameJson("renamed lifecycle")))
+                .content(renameJson("renamed lifecycle", 0)))
             .andExpect(status().isOk());
 
         List<UUID> stepIds = stepIdsFor(workflowId);

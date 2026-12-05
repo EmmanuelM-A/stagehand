@@ -346,12 +346,51 @@ class WorkflowServiceTest extends AbstractPostgresTest {
     }
  
     @Test
+    void get_all_steps_for_workflow_should_return_every_active_step_in_order_without_paging() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Many Steps");
+        for (int i = 11; i >= 0; i--) {
+            persistWorkflowStep(workflow.getId(), i, StepType.VALIDATE, "{}");
+        }
+        WorkflowStep archived = persistWorkflowStep(workflow.getId(), 12, StepType.NOTIFY, NOTIFY_CONFIG);
+        entityManager.createQuery("UPDATE WorkflowStep step SET step.archivedAt = CURRENT_TIMESTAMP WHERE step.id = :id")
+            .setParameter("id", archived.getId())
+            .executeUpdate();
+        clearPersistenceContext();
+
+        List<ViewableWorkflowStep> steps = workflowService.getAllStepsForWorkflow(workflow.getId(), user.getId());
+
+        assertThat(steps).hasSize(12);
+        assertThat(steps).extracting(ViewableWorkflowStep::stepOrder)
+            .containsExactly(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
+        assertThat(steps).extracting(ViewableWorkflowStep::id).doesNotContain(archived.getId());
+    }
+
+    @Test
+    void get_all_steps_for_workflow_should_throw_forbidden_for_non_owner() {
+        User owner = persistUser();
+        User otherUser = persistUser();
+        Workflow workflow = persistWorkflow(owner.getId(), "Owner's Workflow");
+
+        assertThrows(ForbiddenException.class,
+            () -> workflowService.getAllStepsForWorkflow(workflow.getId(), otherUser.getId()));
+    }
+
+    @Test
+    void get_all_steps_for_workflow_should_throw_not_found_for_non_existent_workflow() {
+        User user = persistUser();
+
+        assertThrows(NotFoundException.class,
+            () -> workflowService.getAllStepsForWorkflow(UUID.randomUUID(), user.getId()));
+    }
+
+    @Test
     void update_workflow_should_update_name_for_owner() {
         User user = persistUser();
         Workflow workflow = persistWorkflow(user.getId(), "Old Name");
  
         ViewableWorkflow result = workflowService.updateWorkflow(
-            new UpdateWorkflow(Optional.of("New Name")), user.getId(), workflow.getId()
+            new UpdateWorkflow(Optional.of("New Name"), 0), user.getId(), workflow.getId()
         );
  
         assertThat(result.name()).isEqualTo("New Name");
@@ -363,12 +402,40 @@ class WorkflowServiceTest extends AbstractPostgresTest {
         Workflow workflow = persistWorkflow(user.getId(), "Unchanged Name");
  
         ViewableWorkflow result = workflowService.updateWorkflow(
-            new UpdateWorkflow(Optional.empty()), user.getId(), workflow.getId()
+            new UpdateWorkflow(Optional.empty(), 0), user.getId(), workflow.getId()
         );
  
         assertThat(result.name()).isEqualTo("Unchanged Name");
     }
  
+    @Test
+    void update_workflow_should_bump_the_version() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Old Name");
+
+        ViewableWorkflow result = workflowService.updateWorkflow(
+            new UpdateWorkflow(Optional.of("New Name"), 0), user.getId(), workflow.getId()
+        );
+
+        assertThat(result.version()).isEqualTo(1);
+    }
+
+    @Test
+    void update_workflow_with_a_stale_version_should_throw_conflict_and_keep_the_name() {
+        User user = persistUser();
+        Workflow workflow = persistWorkflow(user.getId(), "Old Name");
+        workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("First Rename"), 0), user.getId(), workflow.getId());
+
+        assertThrows(ConflictException.class, () -> workflowService.updateWorkflow(
+            new UpdateWorkflow(Optional.of("Stale Rename"), 0), user.getId(), workflow.getId()
+        ));
+
+        clearPersistenceContext();
+        Workflow fromDb = entityManager.find(Workflow.class, workflow.getId());
+        assertThat(fromDb.getName()).isEqualTo("First Rename");
+        assertThat(fromDb.getVersion()).isEqualTo(1);
+    }
+
     @Test
     void update_workflow_should_throw_bad_request_for_null_data() {
         User user = persistUser();
@@ -383,7 +450,7 @@ class WorkflowServiceTest extends AbstractPostgresTest {
         User user = persistUser();
  
         assertThrows(NotFoundException.class,
-            () -> workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("Name")), user.getId(), UUID.randomUUID()));
+            () -> workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("Name"), 0), user.getId(), UUID.randomUUID()));
     }
  
     @Test
@@ -393,7 +460,7 @@ class WorkflowServiceTest extends AbstractPostgresTest {
         Workflow workflow = persistWorkflow(owner.getId(), "Owner's Workflow");
  
         assertThrows(ForbiddenException.class,
-            () -> workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("Hijacked")), otherUser.getId(), workflow.getId()));
+            () -> workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("Hijacked"), 0), otherUser.getId(), workflow.getId()));
     }
  
     @Test
@@ -416,7 +483,7 @@ class WorkflowServiceTest extends AbstractPostgresTest {
             readyLatch.countDown();
             startLatch.await();
             try {
-                workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("Updated By A")), userId, workflowId);
+                workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("Updated By A"), 0), userId, workflowId);
             } catch (Exception e) {
                 exceptionA.set(e);
             }
@@ -427,7 +494,7 @@ class WorkflowServiceTest extends AbstractPostgresTest {
             readyLatch.countDown();
             startLatch.await();
             try {
-                workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("Updated By B")), userId, workflowId);
+                workflowService.updateWorkflow(new UpdateWorkflow(Optional.of("Updated By B"), 0), userId, workflowId);
             } catch (Exception e) {
                 exceptionB.set(e);
             }

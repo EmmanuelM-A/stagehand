@@ -5,3 +5,7 @@ spring:
     name: api-gateway
   profiles:
     active: dev
+  data:
+    web:
+      pageable:
+        serialization-mode: via-dto

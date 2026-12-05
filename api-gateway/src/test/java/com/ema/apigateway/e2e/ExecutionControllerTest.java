@@ -291,7 +291,7 @@ class ExecutionControllerTest extends AbstractPostgresTest {
             .andExpect(jsonPath("$.data.content[0].id").value(third.toString()))
             .andExpect(jsonPath("$.data.content[1].id").value(second.toString()))
             .andExpect(jsonPath("$.data.content[2].id").value(first.toString()))
-            .andExpect(jsonPath("$.data.totalElements").value(3));
+            .andExpect(jsonPath("$.data.page.totalElements").value(3));
     }
 
     @Test
@@ -305,7 +305,7 @@ class ExecutionControllerTest extends AbstractPostgresTest {
         mockMvc.perform(authed(get(WORKFLOWS + "/" + workflowId + "/executions?page=1&size=2"), session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(1))
-            .andExpect(jsonPath("$.data.totalElements").value(3));
+            .andExpect(jsonPath("$.data.page.totalElements").value(3));
     }
 
     @Test
@@ -316,7 +316,7 @@ class ExecutionControllerTest extends AbstractPostgresTest {
         mockMvc.perform(authed(get(WORKFLOWS + "/" + workflowId + "/executions"), session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(0))
-            .andExpect(jsonPath("$.data.totalElements").value(0));
+            .andExpect(jsonPath("$.data.page.totalElements").value(0));
     }
 
     @Test
@@ -348,7 +348,7 @@ class ExecutionControllerTest extends AbstractPostgresTest {
             .andExpect(jsonPath("$.data.content[1].status").value("FAILED"))
             .andExpect(jsonPath("$.data.content[2].id").value(jobIds.get(2).toString()))
             .andExpect(jsonPath("$.data.content[2].status").value("PENDING"))
-            .andExpect(jsonPath("$.data.totalElements").value(3));
+            .andExpect(jsonPath("$.data.page.totalElements").value(3));
     }
 
     @Test
@@ -359,7 +359,7 @@ class ExecutionControllerTest extends AbstractPostgresTest {
         mockMvc.perform(authed(get(EXECUTIONS + "/" + runId + "/jobs?page=0&size=2"), session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.content.length()").value(2))
-            .andExpect(jsonPath("$.data.totalElements").value(3));
+            .andExpect(jsonPath("$.data.page.totalElements").value(3));
     }
 
     // CANCEL
