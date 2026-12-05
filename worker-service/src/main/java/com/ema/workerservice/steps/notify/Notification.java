@@ -7,6 +7,6 @@ public record Notification(
     String workflowName,
     UUID executionId,
     String stepMessage,
-    String reportLink
+    boolean hasReport
 ) {
 }

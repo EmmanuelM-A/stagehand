@@ -23,7 +23,7 @@ class StepHandlerRegistryTest {
             new ValidateStepHandler(null, null, null),
             new TransformStepHandler(null, null, null),
             new GenerateReportStepHandler(null, null, null, null, null, null),
-            new NotifyStepHandler(mock(Notifier.class), null, null)
+            new NotifyStepHandler(mock(Notifier.class), null)
         );
 
         StepHandlerRegistry registry = new StepHandlerRegistry(handlers);

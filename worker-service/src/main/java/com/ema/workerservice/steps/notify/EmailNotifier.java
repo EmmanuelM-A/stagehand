@@ -6,6 +6,8 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 @Component
 @RequiredArgsConstructor
 public class EmailNotifier implements Notifier {
@@ -45,6 +47,8 @@ public class EmailNotifier implements Notifier {
             The failure occurred at %s.
             The error details: %s
             
+            View the run and retry it here: %s
+            
             Please check the workflow configuration and logs for more information.
             
             Best regards,
@@ -53,7 +57,8 @@ public class EmailNotifier implements Notifier {
             notification.workflowName(),
             notification.executionId(),
             notification.stepName(),
-            notification.lastError() == null ? "No error details available" : notification.lastError()
+            notification.lastError() == null ? "No error details available" : notification.lastError(),
+            runLink(notification.executionId())
         );
     }
 
@@ -65,7 +70,8 @@ public class EmailNotifier implements Notifier {
             The workflow '%s' has completed a step during execution (ID: %s).
             The step message: %s
             
-            You can view the report here: %s
+            View the run here: %s
+            %s
             
             Best regards,
             Your Workflow Service
@@ -73,7 +79,12 @@ public class EmailNotifier implements Notifier {
             notification.workflowName(),
             notification.executionId(),
             notification.stepMessage(),
-            notification.reportLink() == null ? "No report available" : notification.reportLink()
+            runLink(notification.executionId()),
+            notification.hasReport() ? "Its report is ready to download from that page." : "This run has no report yet."
         );
+    }
+
+    private String runLink(UUID executionId) {
+        return notificationSettings.frontendBaseUrl() + "/runs/" + executionId;
     }
 }

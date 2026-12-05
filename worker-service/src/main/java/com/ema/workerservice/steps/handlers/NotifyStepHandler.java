@@ -2,7 +2,6 @@ package com.ema.workerservice.steps.handlers;
 
 import com.ema.shared.execution.StepType;
 import com.ema.shared.steps.NotifyConfig;
-import com.ema.workerservice.config.settings.NotificationSettings;
 import com.ema.workerservice.exceptions.StepFailedException;
 import com.ema.workerservice.execution.dto.WorkflowExecutionDetails;
 import com.ema.workerservice.execution.entities.WorkflowExecution;
@@ -22,7 +21,6 @@ public class NotifyStepHandler implements StepHandler {
 
     private final Notifier notifier;
     private final WorkflowExecutionRepository workflowExecutionRepository;
-    private final NotificationSettings notificationSettings;
 
     @Override
     public StepType type() {
@@ -47,11 +45,7 @@ public class NotifyStepHandler implements StepHandler {
             details.workflowName(),
             context.executionId(),
             message == null || message.isBlank() ? DEFAULT_MESSAGE : message,
-            reportFileId == null ? null : reportLink(reportFileId)
+            reportFileId != null
         ));
-    }
-
-    private String reportLink(UUID reportFileId) {
-        return notificationSettings.gatewayBaseUrl() + "/api/v1/files/" + reportFileId + "/download";
     }
 }

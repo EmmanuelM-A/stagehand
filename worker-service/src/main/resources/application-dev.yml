@@ -27,4 +27,4 @@ app:
 
   notifications:
     from: ${NOTIFICATIONS_FROM:notifications@stagehand.com}
-    gateway-base-url: ${GATEWAY_BASE_URL:http://localhost:8080}
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
