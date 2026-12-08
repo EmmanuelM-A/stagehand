@@ -11,4 +11,9 @@ export default defineConfig({
             '@': path.resolve(__dirname, './src'),
         },
     },
+    server: {
+        proxy: {
+            '/api': { target: process.env.API_BASE_URL, changeOrigin: true },
+        },
+    },
 })
