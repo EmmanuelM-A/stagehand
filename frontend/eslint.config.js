@@ -4,12 +4,12 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import stylistic from '@stylistic/eslint-plugin'
 import tseslint from 'typescript-eslint'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import {defineConfig, globalIgnores} from 'eslint/config'
 
 export default defineConfig([
     globalIgnores(['dist']),
     {
-        files: ['**/*.{ts,tsx}'],
+        files: ['**/*.{ts,tsx}', 'src/components/ui/**/*.tsx'],
         extends: [
             js.configs.recommended,
             tseslint.configs.recommended,
@@ -29,16 +29,22 @@ export default defineConfig([
         },
         rules: {
             'eqeqeq': ['error', 'always'],
-            'no-console': ['warn', { allow: ['warn', 'error'] }],
+            'no-console': ['warn', {allow: ['warn', 'error']}],
             'no-debugger': 'error',
             'prefer-const': 'error',
             'no-var': 'error',
             'object-shorthand': 'error',
             'curly': ['error', 'multi-line'],
-            '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+            '@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_', varsIgnorePattern: '^_'}],
             '@typescript-eslint/consistent-type-imports': 'error',
-            '@stylistic/max-len': ['warn', { code: 120, ignoreUrls: true, ignoreStrings: true, ignoreTemplateLiterals: true }],
+            '@stylistic/max-len': ['warn', {
+                code: 120,
+                ignoreUrls: true,
+                ignoreStrings: true,
+                ignoreTemplateLiterals: true
+            }],
             '@stylistic/jsx-indent-props': ['error', 4],
+            'react-refresh/only-export-components': 'off',
         },
     },
 ])
