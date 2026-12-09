@@ -1,9 +1,9 @@
-import { envSchema } from './env';
-import { z } from 'zod';
+import { envSchema } from "./env";
+import { z } from "zod";
 
 const rawEnv = Object.fromEntries(
     Object.entries(import.meta.env)
-        .filter(([, value]) => value !== ''),
+        .filter(([, value]) => value !== ""),
 );
 
 const parsed = envSchema.safeParse(rawEnv);

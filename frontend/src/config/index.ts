@@ -1,1 +1,1 @@
-export { settings } from './configs';
+export { settings } from "./configs";

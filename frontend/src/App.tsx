@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import heroImg from './assets/hero.png';
-import reactLogo from './assets/react.svg';
-import viteLogo from './assets/vite.svg';
-import './styles/App.css';
+import { useState } from "react";
+import heroImg from "./assets/hero.png";
+import reactLogo from "./assets/react.svg";
+import viteLogo from "./assets/vite.svg";
+import "./styles/App.css";
 
 function App() {
     const [count, setCount] = useState(0);
@@ -19,11 +19,11 @@ function App() {
                     <h1>Get started</h1>
                     <p>
                         Edit
-                        {' '}
+                        {" "}
                         <code>src/App.tsx</code>
-                        {' '}
+                        {" "}
                         and save to test
-                        {' '}
+                        {" "}
                         <code>HMR</code>
                     </p>
                 </div>
@@ -33,7 +33,7 @@ function App() {
                     onClick={() => setCount(count => count + 1)}
                 >
                     Count is
-                    {' '}
+                    {" "}
                     {count}
                 </button>
             </section>
