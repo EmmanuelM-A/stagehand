@@ -2,10 +2,7 @@ import type { ViewableUser } from "@/api/types.ts";
 import { api, setAccessToken } from "@/api/client.ts";
 
 export async function register(email: string, password: string): Promise<ViewableUser> {
-    const { registeredUser } = await api
-        .post<{ registeredUser: ViewableUser }>("auth/register", { email, password });
-
-    return registeredUser;
+    return api.post<ViewableUser>("auth/register", { email, password });
 }
 
 export async function login(email: string, password: string): Promise<ViewableUser> {
@@ -26,6 +23,5 @@ export async function logout(): Promise<void> {
 }
 
 export async function me(): Promise<ViewableUser> {
-    const { currentUser } = await api.get<{ currentUser: ViewableUser }>("auth/me");
-    return currentUser;
+    return api.get<ViewableUser>("auth/me");
 }

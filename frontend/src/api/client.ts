@@ -159,6 +159,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
         onUnauthorized?.();
     }
 
+    if (response.status === 204) {
+        return undefined as T;
+    }
+
     const envelope = await parseEnvelope<T>(response);
 
     if (!response.ok || !envelope?.success) {

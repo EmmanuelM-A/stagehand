@@ -11,11 +11,11 @@ export type Page<T> = {
     };
 };
 
-export type UserRole = 'USER' | 'ADMIN';
+export type UserRole = "USER" | "ADMIN";
 
-export type StepType = 'VALIDATE' | 'TRANSFORM' | 'GENERATE_REPORT' | 'NOTIFY';
+export type StepType = "VALIDATE" | "TRANSFORM" | "GENERATE_REPORT" | "NOTIFY";
 
-export type RunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type RunStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
 
 export type JobStatus = RunStatus;
 
@@ -92,13 +92,55 @@ export interface DownloadUrl {
 export type ValidateConfig = { requiredColumns?: string[]; numericColumns?: string[]; maxRows?: number };
 
 export type TransformOperation =
-    | { op: 'trim' }
-    | { op: 'renameColumn'; from: string; to: string }
-    | { op: 'filterRows'; column: string; equals: string }
-    | { op: 'selectColumns'; columns: string[] };
+    | { op: "trim" }
+    | { op: "renameColumn"; from: string; to: string }
+    | { op: "filterRows"; column: string; equals: string }
+    | { op: "selectColumns"; columns: string[] };
 
 export type TransformConfig = { operations: TransformOperation[] };
 
 export type ReportConfig = { groupBy?: string; sumColumns?: string[] };
 
 export type NotifyConfig = { message?: string };
+
+/**
+ * Spring `Pageable` query parameters. `page` is 0-indexed; `sort` takes the form "field,asc|desc".
+ */
+export type PageParams = {
+    page?: number;
+    size?: number;
+    sort?: string;
+};
+
+export interface CreateWorkflowStep {
+    stepType: StepType;
+    config?: string | null;
+}
+
+export interface CreateWorkflow {
+    name: string;
+    steps: CreateWorkflowStep[];
+}
+
+export interface UpdateWorkflow {
+    newName?: string;
+    version: number;
+}
+
+/**
+ * A step with an `id` keeps that existing step; a step without one is added.
+ */
+export interface ReplaceWorkflowStep {
+    id?: string;
+    stepType: StepType;
+    config?: string | null;
+}
+
+export interface ReplaceWorkflowSteps {
+    version: number;
+    steps: ReplaceWorkflowStep[];
+}
+
+export interface StartExecution {
+    fileId?: string;
+}
