@@ -1,5 +1,5 @@
 import type { ViewableUser } from "@/api/types.ts";
-import { api, setAccessToken } from "@/api/client.ts";
+import { api, refreshAccessToken, setAccessToken } from "@/api/client.ts";
 
 export async function register(email: string, password: string): Promise<ViewableUser> {
     return api.post<ViewableUser>("auth/register", { email, password });
@@ -16,6 +16,7 @@ export async function login(email: string, password: string): Promise<ViewableUs
 
 export async function logout(): Promise<void> {
     try {
+        await refreshAccessToken(); // Ensure the access token is valid before logging out
         await api.post<null>("auth/logout");
     } finally {
         setAccessToken(null);

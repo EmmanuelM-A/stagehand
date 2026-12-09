@@ -69,6 +69,10 @@ export function setOnUnauthorized(handler: (() => void) | null): void {
     onUnauthorized = handler;
 }
 
+export function handleUnauthorized(): void {
+    onUnauthorized?.();
+}
+
 type Query = Record<string, string | number | boolean | undefined>;
 
 function buildUrl(path: string, query?: Query): string {
@@ -156,7 +160,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
 
     if (response.status === 401 && !isAuthEndpoint) {
-        onUnauthorized?.();
+        handleUnauthorized();
     }
 
     if (response.status === 204) {
