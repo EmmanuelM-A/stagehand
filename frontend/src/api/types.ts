@@ -1,28 +1,4 @@
 /**
- * Defines the shape of a successful api response.
- */
-export interface SuccessEnvelope<T> {
-    success: true;
-    timestamp: string;
-    message: string;
-    data: T;
-}
-
-/**
- * Defines the shape of a failed api response.
- */
-export interface ErrorEnvelope {
-    success: false;
-    timestamp: string;
-    message: string;
-    error: {
-        code: string;
-        details: Record<string, string> | null;
-        stackTrace: string | null;
-    };
-}
-
-/**
  * Defines the shape of a paginated response (Matches Spring's `Page<T>` object).
  */
 export type Page<T> = {
