@@ -1,4 +1,4 @@
-import { settings } from '@/config';
+import { settings } from "@/config";
 
 /**
  * Defines the shape of a successful api response.
@@ -41,7 +41,7 @@ export class ApiError extends Error {
         this.status = status;
         this.code = code;
         this.details = details;
-        this.name = 'ApiError';
+        this.name = "ApiError";
     }
 }
 
@@ -62,8 +62,8 @@ export function setAccessToken(token: string | null): void {
 type Query = Record<string, string | number | boolean | undefined>;
 
 function buildUrl(path: string, query?: Query): string {
-    const base = settings.api.BASE_PATH.replace(/\/+$/, '');
-    const cleanPath = path.replace(/^\/+/, '');
+    const base = settings.api.BASE_PATH.replace(/\/+$/, "");
+    const cleanPath = path.replace(/^\/+/, "");
     const params = new URLSearchParams();
 
     for (const [key, value] of Object.entries(query ?? {})) {
@@ -71,10 +71,10 @@ function buildUrl(path: string, query?: Query): string {
     }
 
     const qs = params.toString();
-    return `${base}/${cleanPath}${qs ? `?${qs}` : ''}`;
+    return `${base}/${cleanPath}${qs ? `?${qs}` : ""}`;
 }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 interface RequestOptions {
     method?: Method;
@@ -83,12 +83,12 @@ interface RequestOptions {
     signal?: AbortSignal;
 }
 
-function send(path: string, { method = 'GET', body, query, signal }: RequestOptions): Promise<Response> {
+function send(path: string, { method = "GET", body, query, signal }: RequestOptions): Promise<Response> {
     const headers = new Headers();
     const isForm = body instanceof FormData;
 
-    if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
-    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+    if (body !== undefined && !isForm) headers.set("Content-Type", "application/json");
+    if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
     return fetch(buildUrl(path, query), {
         method,
@@ -101,9 +101,11 @@ function send(path: string, { method = 'GET', body, query, signal }: RequestOpti
 let refreshInFlight: Promise<boolean> | null = null;
 
 export function refreshAccessToken(): Promise<boolean> {
+    // If a refresh request is already in flight, return the existing promise.
+    // Otherwise, create a new promise and store it in the `refreshInFlight` variable.
     refreshInFlight ??= (async () => {
         try {
-            const response = await send('auth/refresh-token', { method: 'POST' });
+            const response = await send("auth/refresh-token", { method: "POST" });
             const envelope = await parseEnvelope<{ accessToken: string }>(response);
 
             if (response.ok && envelope?.success) {
@@ -138,7 +140,7 @@ async function parseEnvelope<T>(response: Response): Promise<Envelope<T> | null>
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     let response = await send(path, options);
 
-    const isAuthEndpoint = path.replace(/^\/+/, '').startsWith('auth/');
+    const isAuthEndpoint = path.replace(/^\/+/, "").startsWith("auth/");
     if (response.status === 401 && !isAuthEndpoint && await refreshAccessToken()) {
         response = await send(path, options);
     }
@@ -147,7 +149,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
     if (!response.ok || !envelope?.success) {
         throw new ApiError(
-            envelope?.message || response.statusText || 'Request failed',
+            envelope?.message || response.statusText || "Request failed",
             response.status,
             envelope && !envelope.success ? envelope.error.code : null,
             envelope && !envelope.success ? envelope.error.details : null,
@@ -158,14 +160,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 }
 
 export const api = {
-    get: <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-        request<T>(path, { ...options, method: 'GET' }),
-    post: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-        request<T>(path, { ...options, method: 'POST', body }),
-    put: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-        request<T>(path, { ...options, method: 'PUT', body }),
-    patch: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-        request<T>(path, { ...options, method: 'PATCH', body }),
-    delete: <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
-        request<T>(path, { ...options, method: 'DELETE' }),
+    get: <T>(path: string, options?: Omit<RequestOptions, "method" | "body">) =>
+        request<T>(path, { ...options, method: "GET" }),
+    post: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, "method" | "body">) =>
+        request<T>(path, { ...options, method: "POST", body }),
+    put: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, "method" | "body">) =>
+        request<T>(path, { ...options, method: "PUT", body }),
+    patch: <T>(path: string, body?: unknown, options?: Omit<RequestOptions, "method" | "body">) =>
+        request<T>(path, { ...options, method: "PATCH", body }),
+    delete: <T>(path: string, options?: Omit<RequestOptions, "method" | "body">) =>
+        request<T>(path, { ...options, method: "DELETE" }),
 };
