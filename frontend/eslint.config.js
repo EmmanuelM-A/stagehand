@@ -17,7 +17,7 @@ export default defineConfig([
             reactRefresh.configs.vite,
             stylistic.configs.customize({
                 indent: 4,
-                quotes: 'single',
+                quotes: "double",   // TODO: Use double quotes for strings
                 semi: true,
                 jsx: true,
                 braceStyle: '1tbs',
