@@ -59,6 +59,16 @@ export function setAccessToken(token: string | null): void {
     accessToken = token;
 }
 
+/**
+ * Called when a request fails with 401 and the session can't be refreshed,
+ * so the app can send the user to the login page.
+ */
+let onUnauthorized: (() => void) | null = null;
+
+export function setOnUnauthorized(handler: (() => void) | null): void {
+    onUnauthorized = handler;
+}
+
 type Query = Record<string, string | number | boolean | undefined>;
 
 function buildUrl(path: string, query?: Query): string {
@@ -143,6 +153,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     const isAuthEndpoint = path.replace(/^\/+/, "").startsWith("auth/");
     if (response.status === 401 && !isAuthEndpoint && await refreshAccessToken()) {
         response = await send(path, options);
+    }
+
+    if (response.status === 401 && !isAuthEndpoint) {
+        onUnauthorized?.();
     }
 
     const envelope = await parseEnvelope<T>(response);
