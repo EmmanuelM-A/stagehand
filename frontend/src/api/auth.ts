@@ -16,8 +16,9 @@ export async function login(email: string, password: string): Promise<ViewableUs
 
 export async function logout(): Promise<void> {
     try {
-        await refreshAccessToken(); // Ensure the access token is valid before logging out
-        await api.post<null>("auth/logout");
+        if (await refreshAccessToken()) {
+            await api.post<null>("auth/logout");
+        }
     } finally {
         setAccessToken(null);
     }
