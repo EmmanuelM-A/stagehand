@@ -2,8 +2,10 @@ package com.ema.apigateway.config.settings;
 
 import org.hibernate.validator.constraints.Length;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 @ConfigurationProperties(prefix = "app.auth")
+@Validated
 public record AuthSettings(
     String cookiePath,
     String refreshCookieName,
