@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-    globalIgnores(['dist']),
+    globalIgnores(['dist', 'src/components/ui']),
     {
         files: ['**/*.{ts,tsx}'],
         extends: [
@@ -44,12 +44,6 @@ export default defineConfig([
                 ignoreTemplateLiterals: true,
             }],
             '@stylistic/jsx-indent-props': ['error', 4],
-        },
-    },
-    {
-        files: ['src/components/ui/**/*.tsx'],
-        rules: {
-            'react-refresh/only-export-components': 'off',
         },
     },
 ])
