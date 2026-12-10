@@ -38,7 +38,7 @@ export interface ViewableWorkflowStep {
     id: string;
     stepOrder: number;
     stepType: StepType;
-    config: string | null;
+    config: StepConfig;
 }
 
 export interface Execution {
@@ -103,6 +103,8 @@ export type ReportConfig = { groupBy?: string; sumColumns?: string[] };
 
 export type NotifyConfig = { message?: string };
 
+export type StepConfig = ValidateConfig | TransformConfig | ReportConfig | NotifyConfig;
+
 /**
  * Spring `Pageable` query parameters. `page` is 0-indexed; `sort` takes the form "field,asc|desc".
  */
@@ -114,7 +116,7 @@ export type PageParams = {
 
 export interface CreateWorkflowStep {
     stepType: StepType;
-    config?: string | null;
+    config?: StepConfig;
 }
 
 export interface CreateWorkflow {
@@ -133,7 +135,7 @@ export interface UpdateWorkflow {
 export interface ReplaceWorkflowStep {
     id?: string;
     stepType: StepType;
-    config?: string | null;
+    config?: StepConfig;
 }
 
 export interface ReplaceWorkflowSteps {

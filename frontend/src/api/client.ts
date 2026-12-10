@@ -163,7 +163,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
         handleUnauthorized();
     }
 
-    if (response.status === 204) {
+    if (response.status === 204) { // No Content from a DELETE request
         return undefined as T;
     }
 
