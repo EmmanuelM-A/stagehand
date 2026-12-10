@@ -102,9 +102,9 @@ Responses use one shape: `data` on success, `error` (with `code` and `message`) 
 
 2. Create the `stagehand-files` bucket in the MinIO console at http://localhost:9001 (login `stagehand` / `stagehand123`).
 
-3. Copy `.env.example` to `.env` and set `ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` (at least 32 characters each, e.g. `openssl rand -base64 32`). The gateway reads `.env` from its working directory. The AWS SDK reads `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from real environment variables, so export those in your shell or run configuration.
+3. Copy `.env.example` to `.env` and set `ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` (at least 32 characters each, e.g. `openssl rand -base64 32`). The gateway reads `.env` from the repo root, whether it runs from the root or from `api-gateway/`. The AWS SDK reads `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from real environment variables, so export those in your shell or run configuration.
 
-4. Build, then start both services:
+4. Build, then start both services. Start the gateway first: it runs the Flyway migrations, and the worker only validates the schema.
 
    ```bash
    ./mvnw clean install -DskipTests
