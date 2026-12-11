@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import RedirectIfAuthenticated from "@/auth/RedirectIfAuthenticated.tsx";
 import RequireAuth from "@/auth/RequireAuth.tsx";
 import AppLayout from "@/components/layout/AppLayout.tsx";
@@ -6,7 +6,7 @@ import LoginPage from "@/pages/LoginPage.tsx";
 import NotFoundPage from "@/pages/NotFoundPage.tsx";
 import RegisterPage from "@/pages/RegisterPage.tsx";
 
-export const router = createBrowserRouter([
+export const routes: RouteObject[] = [
     {
         element: <RedirectIfAuthenticated />,
         children: [
@@ -32,4 +32,6 @@ export const router = createBrowserRouter([
         ],
     },
     { path: "*", element: <NotFoundPage /> },
-]);
+];
+
+export const router = createBrowserRouter(routes);

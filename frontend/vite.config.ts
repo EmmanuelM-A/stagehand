@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -12,6 +13,10 @@ export default defineConfig(({ mode }) => {
             alias: {
                 "@": path.resolve(import.meta.dirname, "./src"),
             },
+        },
+        test: {
+            environment: "jsdom",
+            setupFiles: ["./tests/setup.ts"],
         },
         server: {
             proxy: {
