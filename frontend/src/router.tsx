@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate } from "react-router";
 import RedirectIfAuthenticated from "@/auth/RedirectIfAuthenticated.tsx";
 import RequireAuth from "@/auth/RequireAuth.tsx";
 import AppLayout from "@/components/layout/AppLayout.tsx";
@@ -19,9 +19,16 @@ export const router = createBrowserRouter([
             {
                 element: <AppLayout />,
                 children: [
-                    { path: "/", element: <p>Workflows page</p> },
+                    { path: "/", element: <Navigate to="/workflows" replace /> },
+                    { path: "/workflows", element: <p>Workflows page</p> },
+                    { path: "/workflows/new", element: <p>Workflow builder (create)</p> },
+                    { path: "/workflows/:id", element: <p>Workflow builder (edit)</p> },
+                    { path: "/workflows/:id/runs", element: <p>Workflow runs page</p> },
+                    { path: "/runs/:id", element: <p>Run page</p> },
+                    { path: "/files", element: <p>Files page</p> },
                 ],
             },
         ],
     },
+    { path: "*", element: <p>Not found</p> },
 ]);
