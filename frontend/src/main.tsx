@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router";
 import { queryClient } from "@/lib/queryClient.ts";
 import { router } from "@/router.tsx";
 import AuthProvider from "@/auth/AuthProvider.tsx";
+import { Toaster } from "@/components/ui/sonner.tsx";
 import "./styles/index.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -12,6 +13,7 @@ createRoot(document.getElementById("root")!).render(
         <QueryClientProvider client={queryClient}>
             <AuthProvider>
                 <RouterProvider router={router} />
+                <Toaster />
             </AuthProvider>
         </QueryClientProvider>
     </StrictMode>,
