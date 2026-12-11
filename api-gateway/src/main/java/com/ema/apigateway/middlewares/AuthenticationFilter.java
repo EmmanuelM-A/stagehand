@@ -40,7 +40,7 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader("Authorization");
 
         if(authHeader == null || !authHeader.startsWith("Bearer ")) {
-            log.error("Authorization header is missing or does not contain a Bearer token");
+            log.debug("Authorization header is missing or does not contain a Bearer token");
             filterChain.doFilter(request, response);
             return;
         }
