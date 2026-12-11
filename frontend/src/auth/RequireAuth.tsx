@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router";
+import { nextSearch } from "@/auth/nextSearch.ts";
 import { useAuth } from "@/auth/useAuth.ts";
 
 export default function RequireAuth() {
@@ -10,8 +11,7 @@ export default function RequireAuth() {
     }
 
     if (status === "anonymous") {
-        const next = encodeURIComponent(location.pathname + location.search);
-        return <Navigate to={`/login?next=${next}`} replace />;
+        return <Navigate to={`/login${nextSearch(location.pathname + location.search)}`} replace />;
     }
 
     return <Outlet />;

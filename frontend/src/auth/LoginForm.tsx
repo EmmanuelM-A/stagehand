@@ -2,6 +2,7 @@ import { type SubmitEvent, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { ApiError } from "@/api/client.ts";
+import { nextSearch } from "@/auth/nextSearch.ts";
 import { safeNextPath } from "@/auth/safeNextPath.ts";
 import { useAuth } from "@/auth/useAuth.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -96,7 +97,7 @@ export default function LoginForm() {
             <p className="text-sm text-muted-foreground">
                 Don't have an account?
                 {" "}
-                <Link to={{ pathname: "/register", search: searchParams.toString() }} className="underline">
+                <Link to={{ pathname: "/register", search: nextSearch(searchParams.get("next")) }} className="underline">
                     Create one
                 </Link>
             </p>
