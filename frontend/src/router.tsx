@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router";
 import RegisterForm from "@/auth/RegisterForm.tsx";
 import RequireAuth from "@/auth/RequireAuth.tsx";
+import AppLayout from "@/components/layout/AppLayout.tsx";
 
 export const router = createBrowserRouter([
     { path: "/login", element: <p>Login page</p> },
@@ -15,7 +16,12 @@ export const router = createBrowserRouter([
     {
         element: <RequireAuth />,
         children: [
-            { path: "/", element: <p>Workflows page</p> },
+            {
+                element: <AppLayout />,
+                children: [
+                    { path: "/", element: <p>Workflows page</p> },
+                ],
+            },
         ],
     },
 ]);
