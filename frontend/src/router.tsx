@@ -1,10 +1,17 @@
 import { createBrowserRouter } from "react-router";
+import RedirectIfAuthenticated from "@/auth/RedirectIfAuthenticated.tsx";
 import RegisterForm from "@/auth/RegisterForm.tsx";
 import RequireAuth from "@/auth/RequireAuth.tsx";
 import AppLayout from "@/components/layout/AppLayout.tsx";
+import LoginPage from "@/pages/LoginPage.tsx";
 
 export const router = createBrowserRouter([
-    { path: "/login", element: <p>Login page</p> },
+    {
+        element: <RedirectIfAuthenticated />,
+        children: [
+            { path: "/login", element: <LoginPage /> },
+        ],
+    },
     {
         path: "/register",
         element: (

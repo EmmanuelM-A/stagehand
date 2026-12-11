@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { ApiError } from "@/api/client.ts";
+import { safeNextPath } from "@/auth/safeNextPath.ts";
 import { useAuth } from "@/auth/useAuth.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -21,10 +22,6 @@ const registerSchema = z.object({
 });
 
 type FieldErrors = Partial<Record<keyof z.infer<typeof registerSchema>, string>>;
-
-function safeNextPath(next: string | null): string {
-    return next?.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
 
 export default function RegisterForm() {
     const { register } = useAuth();
@@ -53,7 +50,7 @@ export default function RegisterForm() {
 
         try {
             await register(parsed.data.email, parsed.data.password);
-            void navigate(safeNextPath(searchParams.get("next")), { replace: true });
+            void navigate(safeNextPath(searchParams.get("next"), "/"), { replace: true });
         } catch (error) {
             if (error instanceof ApiError) {
                 setFormError(error.message);
