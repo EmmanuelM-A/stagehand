@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { type SubmitEvent, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { ApiError } from "@/api/client.ts";
@@ -34,7 +34,7 @@ export default function RegisterForm() {
     const [formError, setFormError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
-    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         setFormError(null);
 
@@ -50,7 +50,7 @@ export default function RegisterForm() {
 
         try {
             await register(parsed.data.email, parsed.data.password);
-            void navigate(safeNextPath(searchParams.get("next"), "/"), { replace: true });
+            void navigate(safeNextPath(searchParams.get("next"), "/workflows"), { replace: true });
         } catch (error) {
             if (error instanceof ApiError) {
                 setFormError(error.message);
@@ -96,7 +96,10 @@ export default function RegisterForm() {
                     aria-invalid={fieldErrors.password !== undefined}
                     aria-describedby="register-password-hint"
                 />
-                <p id="register-password-hint" className={fieldErrors.password ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+                <p
+                    id="register-password-hint"
+                    className={fieldErrors.password ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
+                >
                     {fieldErrors.password
                         ?? "8–20 characters, with an uppercase letter, a lowercase letter, a digit and one of @$!%*?&."}
                 </p>

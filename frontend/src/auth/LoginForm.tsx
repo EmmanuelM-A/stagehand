@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { type SubmitEvent, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { ApiError } from "@/api/client.ts";
@@ -26,7 +26,7 @@ export default function LoginForm() {
     const [formError, setFormError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
-    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         setFormError(null);
 
