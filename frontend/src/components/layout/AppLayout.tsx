@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { useAuth } from "@/auth/useAuth.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { cn } from "cn";
@@ -11,17 +11,11 @@ const NAV_LINKS = [
 
 export default function AppLayout() {
     const { user, logout } = useAuth();
-    const navigate = useNavigate();
     const [loggingOut, setLoggingOut] = useState(false);
 
     async function handleLogout() {
         setLoggingOut(true);
-
-        try {
-            await logout();
-        } finally {
-            void navigate("/login", { replace: true });
-        }
+        await logout();
     }
 
     return (

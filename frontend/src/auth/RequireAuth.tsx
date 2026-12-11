@@ -3,7 +3,7 @@ import { nextSearch } from "@/auth/nextSearch.ts";
 import { useAuth } from "@/auth/useAuth.ts";
 
 export default function RequireAuth() {
-    const { status } = useAuth();
+    const { status, loggedOut } = useAuth();
     const location = useLocation();
 
     if (status === "loading") {
@@ -11,7 +11,8 @@ export default function RequireAuth() {
     }
 
     if (status === "anonymous") {
-        return <Navigate to={`/login${nextSearch(location.pathname + location.search)}`} replace />;
+        const search = loggedOut ? "" : nextSearch(location.pathname + location.search);
+        return <Navigate to={`/login${search}`} replace />;
     }
 
     return <Outlet />;

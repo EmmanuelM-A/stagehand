@@ -8,20 +8,21 @@ import { AuthContext, type AuthContextValue, type AuthStatus } from "@/auth/Auth
 interface AuthState {
     status: AuthStatus;
     user: ViewableUser | null;
+    loggedOut: boolean;
 }
 
-const ANONYMOUS: AuthState = { status: "anonymous", user: null };
+const ANONYMOUS: AuthState = { status: "anonymous", user: null, loggedOut: false };
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
     const queryClient = useQueryClient();
-    const [state, setState] = useState<AuthState>({ status: "loading", user: null });
+    const [state, setState] = useState<AuthState>({ status: "loading", user: null, loggedOut: false });
 
     useEffect(() => {
         let cancelled = false;
 
         void (async () => {
             const user = await refreshAccessToken() ? await me().catch(() => null) : null;
-            if (!cancelled) setState(user ? { status: "authenticated", user } : ANONYMOUS);
+            if (!cancelled) setState(user ? { status: "authenticated", user, loggedOut: false } : ANONYMOUS);
         })();
 
         return () => {
@@ -41,7 +42,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
     const login = useCallback(async (email: string, password: string) => {
         const user = await loginRequest(email, password);
-        setState({ status: "authenticated", user });
+        setState({ status: "authenticated", user, loggedOut: false });
         return user;
     }, []);
 
@@ -55,7 +56,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
             await logoutRequest();
         } finally {
             queryClient.clear();
-            setState(ANONYMOUS);
+            setState({ ...ANONYMOUS, loggedOut: true });
         }
     }, [queryClient]);
 
