@@ -26,6 +26,21 @@ export function newDraftStep(stepType: StepType): DraftStep {
     };
 }
 
+/**
+ * Sets an optional config field, or removes it when `value` is undefined, so empty fields aren't sent.
+ */
+export function withField<T extends object, K extends keyof T>(config: T, key: K, value: T[K] | undefined): T {
+    const next = { ...config };
+
+    if (value === undefined) {
+        delete next[key];
+    } else {
+        next[key] = value;
+    }
+
+    return next;
+}
+
 function count(n: number, noun: string): string {
     return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
