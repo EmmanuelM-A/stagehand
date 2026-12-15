@@ -1,13 +1,31 @@
 import { vi } from "vitest";
 
-type Handler = (init: RequestInit) => Response | Promise<Response>;
+type Handler = (init: RequestInit, url: URL) => Response | Promise<Response>;
 
 export const testUser = { id: "user-1", email: "user@example.com", role: "USER", createdAt: "2026-01-01T00:00:00Z" };
 
 export const emptyPage = { content: [], page: { size: 10, number: 0, totalElements: 0, totalPages: 0 } };
 
+export function testWorkflow(n: number) {
+    return {
+        id: `workflow-${n}`,
+        userId: testUser.id,
+        name: `Workflow ${n}`,
+        createdAt: "2026-01-01T00:00:00Z",
+        version: 0,
+    };
+}
+
+export function page<T>(content: T[], number: number, totalElements: number, size = 10) {
+    return { content, page: { size, number, totalElements, totalPages: Math.ceil(totalElements / size) } };
+}
+
 export function ok(data: unknown, status = 200): Response {
     return Response.json({ success: true, timestamp: "", message: "OK", data }, { status });
+}
+
+export function noContent(): Response {
+    return new Response(null, { status: 204 });
 }
 
 export function fail(status: number): Response {
@@ -29,7 +47,7 @@ export function stubFetch(handlers: Record<string, Handler>) {
         const handler = handlers[requestKey(input, init)];
         if (!handler) throw new Error(`Unexpected request: ${requestKey(input, init)}`);
 
-        return handler(init);
+        return handler(init, new URL(input, "http://localhost"));
     });
 
     vi.stubGlobal("fetch", fetchMock);
