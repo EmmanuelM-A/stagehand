@@ -1,0 +1,201 @@
+id,date,product_type,product_name,region,sales_channel,qty,unit_price,amount,payment_status
+ORD-00001,2026-01-02,Groceries,Olive Oil 1L,North,Online,3,9.40,28.20,REFUNDED
+ORD-00002,2026-01-04,Groceries,Basmati Rice 5kg,South,Online,1,14.20,14.20,PAID
+ORD-00003,2026-01-04,Electronics,Mechanical Keyboard,East,In-store,1,89.99,89.99,REFUNDED
+ORD-00004,2026-01-07,Books,Cookbook,West  ,Online,5,21.50,107.50,PAID
+ORD-00005,2026-01-08,Clothing,Rain Jacket,North,In-store,2,74.50,149.00,PAID
+ORD-00006,2026-01-10,Home & Garden,LED Desk Lamp,South,In-store,2,32.00,64.00,PENDING
+ORD-00007,2026-01-10,Groceries,Olive Oil 1L,East,Online,1,9.40,9.40,PENDING
+ORD-00008,2026-01-11,Electronics,Mechanical Keyboard,East,In-store,1,89.99,89.99,REFUNDED
+ORD-00009,2026-01-12,Home & Garden,LED Desk Lamp,West,Online,3,32.00,96.00,PAID
+ORD-00010,2026-01-14,Home & Garden,Garden Hose 15m,East,In-store,5,23.40,117.00,PAID
+ORD-00011,2026-01-14,Home & Garden,LED Desk Lamp,West,Online,5,32.00,160.00,PAID
+ORD-00012,2026-01-15,Home & Garden,Ceramic Planter,North, Online,3,18.60,55.80,PAID
+ORD-00013,2026-01-15,Books,Paperback Novel,East,In-store,1,8.99,8.99,PAID
+ORD-00014,2026-01-17,Groceries,Green Tea 100pk,West,Online,1,6.80,6.80,PENDING
+ORD-00015,2026-01-18,Books,Cookbook,North,Online,1,21.50,21.50,PAID
+ORD-00016,2026-01-18,Groceries,Organic Coffee Beans,East,Online,1,12.75,12.75,PAID
+ORD-00017,2026-01-18,Clothing,Wool Socks 3pk,South,In-store,1,11.25,11.25,REFUNDED
+ORD-00018,2026-01-19,Clothing,Rain Jacket,North,Online,2,74.50,149.00,PAID
+ORD-00019,2026-01-19,Electronics,Mechanical Keyboard,West,Online,2,89.99,179.98,PAID
+ORD-00020,2026-01-19,Home & Garden,Ceramic Planter,East, Online,1,18.60,18.60,PENDING
+ORD-00021,2026-01-21,Electronics,USB-C Hub,South,In-store,4,39.50,158.00,PAID
+ORD-00022,2026-01-21,Clothing,Denim Jeans,West,Online,1,49.95,49.95,PAID
+ORD-00023,2026-01-21,Home & Garden,Garden Hose 15m,East,Online,1,23.40,23.40,PAID
+ORD-00024,2026-01-21,Electronics,27in Monitor,West,In-store,2,219.00,438.00,PAID
+ORD-00025,2026-01-21,Home & Garden,Bath Towel Set,East,In-store,1,27.80,27.80,PAID
+ORD-00026,2026-01-24,Electronics,Mechanical Keyboard,South,Online,1,89.99,89.99,PAID
+ORD-00027,2026-01-24,Electronics,USB-C Hub,North,Online,2,39.50,79.00,PENDING
+ORD-00028,2026-01-24,Electronics,Bluetooth Speaker,West,Online,10,59.00,590.00,PAID
+ORD-00029,2026-01-25,Clothing,Rain Jacket,West,Online,1,74.50,74.50,PAID
+ORD-00030,2026-01-28,Electronics,Mechanical Keyboard,South,In-store,3,89.99,269.97,PAID
+ORD-00031,2026-01-28,Groceries,Green Tea 100pk,South,In-store,5,6.80,34.00,REFUNDED
+ORD-00032,2026-01-28,Groceries,Basmati Rice 5kg,West,Online,2,14.20,28.40,PENDING
+ORD-00033,2026-01-28,Electronics,Mechanical Keyboard,East,In-store,1,89.99,89.99,PAID
+ORD-00034,2026-01-29,Electronics,27in Monitor,East, Online,2,219.00,438.00,PAID
+ORD-00035,2026-01-30,Electronics,USB-C Hub,South,In-store,2,39.50,79.00,PAID
+ORD-00036,2026-01-30,Groceries,Basmati Rice 5kg,North,In-store,1,14.20,14.20,PENDING
+ORD-00037,2026-01-31,Books,Paperback Novel,West,Online,10,8.99,89.90,PAID
+ORD-00038,2026-02-01,Clothing,Cotton T-Shirt,West,In-store,2,15.00,30.00,REFUNDED
+ORD-00039,2026-02-03,Electronics,Mechanical Keyboard,West,In-store,1,89.99,89.99,PAID
+ORD-00040,2026-02-04,Clothing,Cotton T-Shirt,West,In-store,3,15.00,45.00,PAID
+ORD-00041,2026-02-06,Groceries,Green Tea 100pk,West,Online,1,6.80,6.80,PENDING
+ORD-00042,2026-02-09,Electronics,Wireless Mouse,East,Online,3,24.99,74.97,PAID
+ORD-00043,2026-02-09,Groceries,Organic Coffee Beans,South,Online,5,12.75,63.75,PAID
+ORD-00044,2026-02-10,Electronics,27in Monitor,East,In-store,4,219.00,876.00,REFUNDED
+ORD-00045,2026-02-10,Clothing,Rain Jacket,South,Online,5,74.50,372.50,PAID
+ORD-00046,2026-02-11,Clothing,Cotton T-Shirt,  East  ,In-store,4,15.00,60.00,PAID
+ORD-00047,2026-02-14,Books,Kids Picture Book,North,Online,1,7.25,7.25,PAID
+ORD-00048,2026-02-14,Groceries,Organic Coffee Beans,North,In-store,2,12.75,25.50,PAID
+ORD-00049,2026-02-15,Home & Garden,Bath Towel Set,North,In-store,10,27.80,278.00,PAID
+ORD-00050,2026-02-16,Home & Garden,Bath Towel Set,South,In-store,1,27.80,27.80,PAID
+ORD-00051,2026-02-19,Electronics,Wireless Mouse,East,Online,2,24.99,49.98,PAID
+ORD-00052,2026-02-22,Groceries,Green Tea 100pk,East,In-store,3,6.80,20.40,PAID
+ORD-00053,2026-02-23,Home & Garden,Ceramic Planter,South,In-store,5,18.60,93.00,PENDING
+ORD-00054,2026-02-23,Electronics,27in Monitor,West,Online,1,219.00,219.00,PAID
+ORD-00055,2026-02-24,Electronics,Bluetooth Speaker,East,In-store,3,59.00,177.00,PAID
+ORD-00056,2026-02-25,Books,Kids Picture Book,West,In-store,1,7.25,7.25,PENDING
+ORD-00057,2026-02-25,Books,Paperback Novel,West,In-store,3,8.99,26.97,PAID
+ORD-00058,2026-02-25,Groceries,Green Tea 100pk, East  ,In-store,10,6.80,68.00,PAID
+ORD-00059,2026-02-28,Home & Garden,LED Desk Lamp,West,In-store,2,32.00,64.00,PAID
+ORD-00060,2026-03-01,Groceries,Green Tea 100pk,East,In-store,1,6.80,6.80,PAID
+ORD-00061,2026-03-01,Electronics,USB-C Hub,West  ,In-store,2,39.50,79.00,PAID
+ORD-00062,2026-03-01,Home & Garden,LED Desk Lamp,East,Online,2,32.00,64.00,REFUNDED
+ORD-00063,2026-03-02,Groceries,Olive Oil 1L,South,Online,6,9.40,56.40,PAID
+ORD-00064,2026-03-03,Home & Garden,Bath Towel Set, North ,Online,1,27.80,27.80,PAID
+ORD-00065,2026-03-03,Home & Garden,Garden Hose 15m,East,In-store,1,23.40,23.40,PAID
+ORD-00066,2026-03-04,Clothing,Cotton T-Shirt,South,Online,3,15.00,45.00,PENDING
+ORD-00067,2026-03-04,Groceries,Basmati Rice 5kg,East,In-store,5,14.20,71.00,PAID
+ORD-00068,2026-03-04,Books,Cookbook,West,In-store,5,21.50,107.50,PAID
+ORD-00069,2026-03-06,Clothing,Rain Jacket, North  , Online,2,74.50,149.00,PAID
+ORD-00070,2026-03-06,Groceries,Green Tea 100pk,South,Online,1,6.80,6.80,PAID
+ORD-00071,2026-03-08,Groceries,Organic Coffee Beans,South, In-store,1,12.75,12.75,PAID
+ORD-00072,2026-03-08,Groceries,Green Tea 100pk,East,In-store,1,6.80,6.80,PAID
+ORD-00073,2026-03-09,Books,Paperback Novel,North,Online,3,8.99,26.97,PAID
+ORD-00074,2026-03-09,Home & Garden,Bath Towel Set,North,In-store,1,27.80,27.80,PAID
+ORD-00075,2026-03-11,Home & Garden,LED Desk Lamp,South,Online,2,32.00,64.00,PAID
+ORD-00076,2026-03-11,Electronics,Wireless Mouse,West,Online,4,24.99,99.96,PAID
+ORD-00077,2026-03-13,Groceries,Basmati Rice 5kg,East,In-store,5,14.20,71.00,PENDING
+ORD-00078,2026-03-13,Electronics,27in Monitor,South,In-store,3,219.00,657.00,PAID
+ORD-00079,2026-03-13,Home & Garden,Garden Hose 15m,North,Online,6,23.40,140.40,REFUNDED
+ORD-00080,2026-03-14,Home & Garden,LED Desk Lamp,  East  ,Online,3,32.00,96.00,PAID
+ORD-00081,2026-03-14,Clothing,Rain Jacket,West,In-store,1,74.50,74.50,PAID
+ORD-00082,2026-03-14,Clothing,Wool Socks 3pk,West,In-store,2,11.25,22.50,PENDING
+ORD-00083,2026-03-16,Electronics,USB-C Hub, East  ,Online,4,39.50,158.00,PAID
+ORD-00084,2026-03-18,Clothing,Cotton T-Shirt,East,In-store,3,15.00,45.00,PAID
+ORD-00085,2026-03-18,Clothing,Wool Socks 3pk,West,In-store,3,11.25,33.75,PAID
+ORD-00086,2026-03-19,Electronics,USB-C Hub,North,Online,1,39.50,39.50,PAID
+ORD-00087,2026-03-19,Electronics,Wireless Mouse,South,Online,2,24.99,49.98,REFUNDED
+ORD-00088,2026-03-20,Groceries,Green Tea 100pk,East,In-store,3,6.80,20.40,PAID
+ORD-00089,2026-03-20,Clothing,Wool Socks 3pk,North, Online,2,11.25,22.50,PAID
+ORD-00090,2026-03-22,Electronics,27in Monitor,East,In-store,2,219.00,438.00,PAID
+ORD-00091,2026-03-24,Electronics,Bluetooth Speaker,North,In-store,2,59.00,118.00,PAID
+ORD-00092,2026-03-26,Groceries,Green Tea 100pk,West,In-store,3,6.80,20.40,PAID
+ORD-00093,2026-03-27,Electronics,Bluetooth Speaker,East,Online,1,59.00,59.00,PAID
+ORD-00094,2026-03-28,Groceries,Basmati Rice 5kg,  North  ,In-store,1,14.20,14.20,PENDING
+ORD-00095,2026-03-28,Groceries,Organic Coffee Beans,South,In-store,1,12.75,12.75,PAID
+ORD-00096,2026-03-29,Books,Cookbook,North,Online,4,21.50,86.00,REFUNDED
+ORD-00097,2026-04-01,Home & Garden,LED Desk Lamp,South,In-store,2,32.00,64.00,PAID
+ORD-00098,2026-04-01,Electronics,27in Monitor,North,Online,4,219.00,876.00,PAID
+ORD-00099,2026-04-04,Electronics,USB-C Hub,West, In-store,5,39.50,197.50,PAID
+ORD-00100,2026-04-05,Books,Kids Picture Book,South,Online,1,7.25,7.25,PENDING
+ORD-00101,2026-04-05,Home & Garden,Ceramic Planter, East ,Online,10,18.60,186.00,PENDING
+ORD-00102,2026-04-05,Electronics,Bluetooth Speaker,West,In-store,1,59.00,59.00,PAID
+ORD-00103,2026-04-05,Books,Cookbook,East,In-store,3,21.50,64.50,PAID
+ORD-00104,2026-04-05,Electronics,USB-C Hub,East,Online,3,39.50,118.50,PAID
+ORD-00105,2026-04-06,Groceries,Basmati Rice 5kg,South,In-store,3,14.20,42.60,PENDING
+ORD-00106,2026-04-06,Electronics,Wireless Mouse,South,In-store,3,24.99,74.97,PAID
+ORD-00107,2026-04-07,Home & Garden,Ceramic Planter,North,In-store,10,18.60,186.00,PAID
+ORD-00108,2026-04-08,Electronics,Mechanical Keyboard,South,In-store,3,89.99,269.97,PENDING
+ORD-00109,2026-04-09,Electronics,Wireless Mouse,West,Online,1,24.99,24.99,REFUNDED
+ORD-00110,2026-04-11,Clothing,Denim Jeans,East,In-store,10,49.95,499.50,PAID
+ORD-00111,2026-04-13,Electronics,Mechanical Keyboard,North,Online,2,89.99,179.98,PAID
+ORD-00112,2026-04-14,Books,Paperback Novel,East,Online,3,8.99,26.97,PAID
+ORD-00113,2026-04-15,Clothing,Denim Jeans,East,In-store,1,49.95,49.95,PENDING
+ORD-00114,2026-04-15,Groceries,Green Tea 100pk,North,In-store,2,6.80,13.60,PAID
+ORD-00115,2026-04-16,Electronics,Mechanical Keyboard,West,Online,1,89.99,89.99,REFUNDED
+ORD-00116,2026-04-16,Home & Garden,Bath Towel Set,South,Online,4,27.80,111.20,PAID
+ORD-00117,2026-04-17,Electronics,Bluetooth Speaker,South,In-store,1,59.00,59.00,PENDING
+ORD-00118,2026-04-17,Clothing,Wool Socks 3pk,East,Online,2,11.25,22.50,PAID
+ORD-00119,2026-04-17,Electronics,Bluetooth Speaker,South,Online,1,59.00,59.00,PAID
+ORD-00120,2026-04-18,Groceries,Green Tea 100pk,East, In-store,1,6.80,6.80,PAID
+ORD-00121,2026-04-18,Groceries,Basmati Rice 5kg, West  ,Online,1,14.20,14.20,PAID
+ORD-00122,2026-04-20,Books,Cookbook,East,Online,5,21.50,107.50,PAID
+ORD-00123,2026-04-23,Books,Kids Picture Book,North,In-store,2,7.25,14.50,PAID
+ORD-00124,2026-04-23,Electronics,Wireless Mouse,East,In-store,1,24.99,24.99,PAID
+ORD-00125,2026-04-24,Clothing,Rain Jacket,West,Online,1,74.50,74.50,PENDING
+ORD-00126,2026-04-24,Electronics,USB-C Hub,North,In-store,5,39.50,197.50,PAID
+ORD-00127,2026-04-25,Clothing,Wool Socks 3pk,West,In-store,5,11.25,56.25,PAID
+ORD-00128,2026-04-28,Groceries,Olive Oil 1L,East,Online,4,9.40,37.60,PAID
+ORD-00129,2026-04-28,Electronics,USB-C Hub,North,Online,1,39.50,39.50,PENDING
+ORD-00130,2026-04-30,Groceries,Green Tea 100pk,South,Online,3,6.80,20.40,PAID
+ORD-00131,2026-05-01,Groceries,Olive Oil 1L,West, Online,3,9.40,28.20,PAID
+ORD-00132,2026-05-04,Home & Garden,Bath Towel Set,East,In-store,6,27.80,166.80,PAID
+ORD-00133,2026-05-05,Groceries,Olive Oil 1L,South,Online,1,9.40,9.40,PAID
+ORD-00134,2026-05-06,Electronics,USB-C Hub,South,In-store,3,39.50,118.50,PAID
+ORD-00135,2026-05-08,Home & Garden,Garden Hose 15m,North,Online,1,23.40,23.40,PAID
+ORD-00136,2026-05-08,Home & Garden,LED Desk Lamp,West,In-store,4,32.00,128.00,PAID
+ORD-00137,2026-05-09,Clothing,Rain Jacket,South,In-store,2,74.50,149.00,PENDING
+ORD-00138,2026-05-09,Electronics,27in Monitor,  North  ,In-store,2,219.00,438.00,PAID
+ORD-00139,2026-05-10,Clothing,Wool Socks 3pk,West,In-store,2,11.25,22.50,PAID
+ORD-00140,2026-05-10,Home & Garden,Garden Hose 15m,East,In-store,1,23.40,23.40,PENDING
+ORD-00141,2026-05-10,Electronics,Wireless Mouse,West,Online,2,24.99,49.98,PENDING
+ORD-00142,2026-05-10,Books,Kids Picture Book,North, In-store,2,7.25,14.50,PAID
+ORD-00143,2026-05-10,Groceries,Basmati Rice 5kg,West,In-store,1,14.20,14.20,PAID
+ORD-00144,2026-05-11,Groceries,Basmati Rice 5kg,North,Online,2,14.20,28.40,PAID
+ORD-00145,2026-05-12,Books,Paperback Novel,North,In-store,4,8.99,35.96,PAID
+ORD-00146,2026-05-13,Clothing,Rain Jacket,West,Online,2,74.50,149.00,PAID
+ORD-00147,2026-05-18,Books,Cookbook,West,In-store,2,21.50,43.00,PAID
+ORD-00148,2026-05-19,Electronics,Bluetooth Speaker,North, In-store,4,59.00,236.00,REFUNDED
+ORD-00149,2026-05-19,Home & Garden,Ceramic Planter,West,Online,3,18.60,55.80,PAID
+ORD-00150,2026-05-20,Books,Cookbook,South,In-store,2,21.50,43.00,PAID
+ORD-00151,2026-05-20,Groceries,Olive Oil 1L,South,In-store,2,9.40,18.80,PAID
+ORD-00152,2026-05-20,Groceries,Basmati Rice 5kg,West,Online,2,14.20,28.40,PENDING
+ORD-00153,2026-05-21,Groceries,Organic Coffee Beans,North ,Online,2,12.75,25.50,PENDING
+ORD-00154,2026-05-21,Clothing,Wool Socks 3pk,North,In-store,4,11.25,45.00,PAID
+ORD-00155,2026-05-22,Clothing,Cotton T-Shirt,East,Online,3,15.00,45.00,PAID
+ORD-00156,2026-05-22,Home & Garden,Garden Hose 15m,South,Online,1,23.40,23.40,PAID
+ORD-00157,2026-05-22,Electronics,Mechanical Keyboard,East,Online,1,89.99,89.99,PAID
+ORD-00158,2026-05-22,Clothing,Rain Jacket,South,Online,1,74.50,74.50,PENDING
+ORD-00159,2026-05-24,Groceries,Basmati Rice 5kg,East,In-store,1,14.20,14.20,PAID
+ORD-00160,2026-05-25,Groceries,Green Tea 100pk,North,In-store,1,6.80,6.80,PENDING
+ORD-00161,2026-05-26,Groceries,Basmati Rice 5kg,East,In-store,1,14.20,14.20,PENDING
+ORD-00162,2026-05-26,Electronics,Bluetooth Speaker,East,In-store,2,59.00,118.00,PAID
+ORD-00163,2026-05-27,Electronics,Bluetooth Speaker,West,In-store,2,59.00,118.00,PAID
+ORD-00164,2026-05-28,Groceries,Organic Coffee Beans,West,In-store,5,12.75,63.75,PAID
+ORD-00165,2026-05-28,Electronics,USB-C Hub,North,In-store,10,39.50,395.00,PAID
+ORD-00166,2026-05-29,Groceries,Olive Oil 1L,East,In-store,2,9.40,18.80,PAID
+ORD-00167,2026-05-30,Home & Garden,LED Desk Lamp,West,In-store,3,32.00,96.00,PAID
+ORD-00168,2026-05-31,Home & Garden,Garden Hose 15m,East,Online,1,23.40,23.40,PAID
+ORD-00169,2026-05-31,Electronics,Mechanical Keyboard,East,In-store,6,89.99,539.94,PAID
+ORD-00170,2026-06-02,Groceries,Organic Coffee Beans,West,Online,1,12.75,12.75,PAID
+ORD-00171,2026-06-02,Electronics,USB-C Hub, North ,Online,3,39.50,118.50,PAID
+ORD-00172,2026-06-02,Clothing,Rain Jacket,East,In-store,1,74.50,74.50,PAID
+ORD-00173,2026-06-05,Clothing,Rain Jacket,West,Online,2,74.50,149.00,PAID
+ORD-00174,2026-06-05,Groceries,Green Tea 100pk,South,In-store,1,6.80,6.80,PENDING
+ORD-00175,2026-06-06,Electronics,27in Monitor,South,In-store,1,219.00,219.00,PAID
+ORD-00176,2026-06-06,Books,Paperback Novel,East,In-store,1,8.99,8.99,PAID
+ORD-00177,2026-06-08,Books,Paperback Novel,West,In-store,4,8.99,35.96,PENDING
+ORD-00178,2026-06-08,Home & Garden,Ceramic Planter,South,Online,3,18.60,55.80,PENDING
+ORD-00179,2026-06-09,Electronics,Mechanical Keyboard,North, In-store,5,89.99,449.95,PAID
+ORD-00180,2026-06-09,Clothing,Denim Jeans,East,Online,1,49.95,49.95,PAID
+ORD-00181,2026-06-10,Clothing,Denim Jeans,North, In-store,3,49.95,149.85,PAID
+ORD-00182,2026-06-10,Clothing,Rain Jacket,East,Online,5,74.50,372.50,PAID
+ORD-00183,2026-06-11,Clothing,Denim Jeans,North,Online,1,49.95,49.95,PAID
+ORD-00184,2026-06-12,Books,Paperback Novel,East,In-store,1,8.99,8.99,PAID
+ORD-00185,2026-06-13,Groceries,Basmati Rice 5kg,East,In-store,3,14.20,42.60,PAID
+ORD-00186,2026-06-15,Books,Cookbook,South,In-store,6,21.50,129.00,PAID
+ORD-00187,2026-06-16,Electronics,Bluetooth Speaker,East, Online,6,59.00,354.00,PENDING
+ORD-00188,2026-06-17,Electronics,27in Monitor,North,In-store,1,219.00,219.00,PAID
+ORD-00189,2026-06-17,Electronics,Bluetooth Speaker,West,Online,1,59.00,59.00,PAID
+ORD-00190,2026-06-20,Electronics,Bluetooth Speaker,North,In-store,2,59.00,118.00,PAID
+ORD-00191,2026-06-21,Groceries,Basmati Rice 5kg,East,Online,1,14.20,14.20,PAID
+ORD-00192,2026-06-21,Electronics,27in Monitor,South,Online,3,219.00,657.00,REFUNDED
+ORD-00193,2026-06-22,Home & Garden,Ceramic Planter,South,Online,2,18.60,37.20,PAID
+ORD-00194,2026-06-22,Electronics,USB-C Hub,West,In-store,5,39.50,197.50,PAID
+ORD-00195,2026-06-22,Groceries,Organic Coffee Beans,East,In-store,2,12.75,25.50,PAID
+ORD-00196,2026-06-25,Home & Garden,LED Desk Lamp,North,In-store,3,32.00,96.00,PAID
+ORD-00197,2026-06-25,Groceries,Basmati Rice 5kg,West,Online,2,14.20,28.40,PAID
+ORD-00198,2026-06-26,Groceries,Basmati Rice 5kg,North,In-store,4,14.20,56.80,PENDING
+ORD-00199,2026-06-28,Home & Garden,Garden Hose 15m,West,In-store,1,23.40,23.40,PAID
+ORD-00200,2026-06-28,Electronics,Mechanical Keyboard,West,Online,1,89.99,89.99,PAID
