@@ -26,6 +26,8 @@ app:
     endpoint: http://localhost:9000
     region: us-east-1
     bucket: stagehand-files-test
+    access-key: stagehand
+    secret-key: stagehand123
 
   worker:
     lock-ttl: 30s

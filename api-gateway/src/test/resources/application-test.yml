@@ -37,6 +37,8 @@ app:
     endpoint: ${S3_ENDPOINT:http://localhost:9000}
     region: ${AWS_REGION:us-east-1}
     bucket: ${S3_BUCKET:stagehand-files}
+    access-key: ${AWS_ACCESS_KEY_ID:stagehand}
+    secret-key: ${AWS_SECRET_ACCESS_KEY:stagehand123}
     download-url-expiry-mins: ${S3_DOWNLOAD_URL_EXPIRY_MINS:15}
 
   executions:

@@ -56,6 +56,8 @@ app:
     endpoint: ${S3_ENDPOINT}
     region: ${AWS_REGION}
     bucket: ${S3_BUCKET}
+    access-key: ${AWS_ACCESS_KEY_ID}
+    secret-key: ${AWS_SECRET_ACCESS_KEY}
     download-url-expiry-mins: ${S3_DOWNLOAD_URL_EXPIRY_MINS:15}
 
   executions:

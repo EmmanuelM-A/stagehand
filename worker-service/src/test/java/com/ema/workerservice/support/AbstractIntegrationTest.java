@@ -28,8 +28,7 @@ import static org.mockito.Mockito.doNothing;
 
 /**
  * Base for tests against real RabbitMQ, Redis and MinIO containers, started once per run and shared by every
- * subclass. The app reads MinIO credentials through the SDK's default chain, so they are passed as the
- * {@code aws.accessKeyId} / {@code aws.secretAccessKey} system properties. The spies are declared here so all subclasses share one Spring context, since a second context
+ * subclass. The spies are declared here so all subclasses share one Spring context, since a second context
  * would attach a second set of listeners to the same queue.
  */
 @SpringBootTest
@@ -53,9 +52,6 @@ public abstract class AbstractIntegrationTest extends AbstractPostgresTest {
         REDIS.start();
         MINIO.start();
 
-        System.setProperty("aws.accessKeyId", MINIO.getUserName());
-        System.setProperty("aws.secretAccessKey", MINIO.getPassword());
-
         try (S3Client admin = S3Client.builder()
             .endpointOverride(URI.create(MINIO.getS3URL()))
             .region(Region.US_EAST_1)
@@ -71,6 +67,8 @@ public abstract class AbstractIntegrationTest extends AbstractPostgresTest {
     static void storageProperties(DynamicPropertyRegistry registry) {
         registry.add("app.storage.endpoint", MINIO::getS3URL);
         registry.add("app.storage.bucket", () -> BUCKET);
+        registry.add("app.storage.access-key", MINIO::getUserName);
+        registry.add("app.storage.secret-key", MINIO::getPassword);
     }
 
     @MockitoSpyBean

@@ -13,8 +13,7 @@ import java.net.URI;
 
 /**
  * Base for tests that touch file storage. Starts one MinIO container per test run next to Postgres, creates the
- * bucket, and points the app's S3 client at it. The app reads credentials through the SDK's default chain, so they
- * are passed as the {@code aws.accessKeyId} / {@code aws.secretAccessKey} system properties.
+ * bucket, and points the app's S3 client at it with the container's credentials.
  */
 public abstract class AbstractStorageTest extends AbstractPostgresTest {
     protected static final String BUCKET = "stagehand-files-test";
@@ -25,9 +24,6 @@ public abstract class AbstractStorageTest extends AbstractPostgresTest {
 
     static {
         MINIO.start();
-
-        System.setProperty("aws.accessKeyId", MINIO.getUserName());
-        System.setProperty("aws.secretAccessKey", MINIO.getPassword());
 
         try (S3Client admin = S3Client.builder()
             .endpointOverride(URI.create(MINIO.getS3URL()))
@@ -44,5 +40,7 @@ public abstract class AbstractStorageTest extends AbstractPostgresTest {
     static void storageProperties(DynamicPropertyRegistry registry) {
         registry.add("app.storage.endpoint", MINIO::getS3URL);
         registry.add("app.storage.bucket", () -> BUCKET);
+        registry.add("app.storage.access-key", MINIO::getUserName);
+        registry.add("app.storage.secret-key", MINIO::getPassword);
     }
 }
