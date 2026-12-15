@@ -1,23 +1,13 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { emptyPage, ok, page, stubFetch, testUser } from "../../support/api.ts";
+import { emptyPage, ok, page, stubFetch, testFile, testUser } from "../../support/api.ts";
 import { renderApp } from "../../support/render-app.tsx";
 
 const loggedIn = {
     "POST auth/refresh-token": () => ok({ accessToken: "token-1" }),
     "GET auth/me": () => ok(testUser),
 };
-
-function testFile(n: number) {
-    return {
-        id: `file-${n}`,
-        userId: testUser.id,
-        originalFilename: `file-${n}.csv`,
-        contentType: "text/csv",
-        uploadedAt: "2026-01-01T00:00:00Z",
-    };
-}
 
 function csv(name: string, size?: number) {
     const file = new File(["id,amount\n1,10\n"], name, { type: name.endsWith(".csv") ? "text/csv" : "text/plain" });

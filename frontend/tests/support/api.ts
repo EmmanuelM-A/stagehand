@@ -16,6 +16,32 @@ export function testWorkflow(n: number) {
     };
 }
 
+export function testFile(n: number) {
+    return {
+        id: `file-${n}`,
+        userId: testUser.id,
+        originalFilename: `file-${n}.csv`,
+        contentType: "text/csv",
+        uploadedAt: "2026-01-01T00:00:00Z",
+    };
+}
+
+export function testStep(stepType: string, stepOrder = 0) {
+    return { id: `step-${stepOrder}`, stepOrder, stepType, config: null };
+}
+
+export function testRun(id: string, workflowId = "workflow-1") {
+    return {
+        id,
+        workflowId,
+        status: "PENDING",
+        startedAt: null,
+        finishedAt: null,
+        inputFileId: null,
+        reportFileId: null,
+    };
+}
+
 export function page<T>(content: T[], number: number, totalElements: number, size = 10) {
     return { content, page: { size, number, totalElements, totalPages: Math.ceil(totalElements / size) } };
 }
