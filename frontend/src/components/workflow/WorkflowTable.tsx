@@ -5,6 +5,7 @@ import { ApiError } from "@/api/client.ts";
 import type { ViewableWorkflow } from "@/api/types.ts";
 import ConfirmDialog from "@/components/common/ConfirmDialog.tsx";
 import RelativeTime from "@/components/common/RelativeTime.tsx";
+import StartRunDialog from "@/components/run/StartRunDialog.tsx";
 import { Button, buttonVariants } from "@/components/ui/button.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
 import { useDeleteWorkflow } from "@/hooks/useWorkflows.ts";
@@ -12,6 +13,7 @@ import { useDeleteWorkflow } from "@/hooks/useWorkflows.ts";
 export default function WorkflowTable({ workflows }: { workflows: ViewableWorkflow[] }) {
     const deleteWorkflow = useDeleteWorkflow();
     const [workflowToDelete, setWorkflowToDelete] = useState<ViewableWorkflow | null>(null);
+    const [workflowToRun, setWorkflowToRun] = useState<ViewableWorkflow | null>(null);
 
     function handleDelete() {
         if (!workflowToDelete) return;
@@ -44,6 +46,7 @@ export default function WorkflowTable({ workflows }: { workflows: ViewableWorkfl
                             </TableCell>
                             <TableCell>
                                 <div className="flex justify-end gap-2">
+                                    <Button size="sm" onClick={() => setWorkflowToRun(workflow)}>Run now</Button>
                                     <Link
                                         to={`/workflows/${workflow.id}`}
                                         className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -78,6 +81,8 @@ export default function WorkflowTable({ workflows }: { workflows: ViewableWorkfl
                 destructive
                 pending={deleteWorkflow.isPending}
             />
+
+            {workflowToRun && <StartRunDialog workflow={workflowToRun} onClose={() => setWorkflowToRun(null)} />}
         </>
     );
 }

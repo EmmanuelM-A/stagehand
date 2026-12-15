@@ -7,6 +7,7 @@ import LoginPage from "@/pages/LoginPage.tsx";
 import NotFoundPage from "@/pages/NotFoundPage.tsx";
 import RegisterPage from "@/pages/RegisterPage.tsx";
 import WorkflowBuilderPage from "@/pages/WorkflowBuilderPage.tsx";
+import WorkflowRunsPage from "@/pages/WorkflowRunsPage.tsx";
 import WorkflowsPage from "@/pages/WorkflowsPage.tsx";
 
 export const routes: RouteObject[] = [
@@ -27,7 +28,7 @@ export const routes: RouteObject[] = [
                     { path: "/workflows", element: <WorkflowsPage /> },
                     { path: "/workflows/new", element: <WorkflowBuilderPage /> },
                     { path: "/workflows/:id", element: <p>Workflow builder (edit)</p> },
-                    { path: "/workflows/:id/runs", element: <p>Workflow runs page</p> },
+                    { path: "/workflows/:id/runs", element: <WorkflowRunsPage /> },
                     { path: "/runs/:id", element: <p>Run page</p> },
                     { path: "/files", element: <FilesPage /> },
                 ],

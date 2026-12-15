@@ -20,7 +20,7 @@ export const STEP_TYPES: StepType[] = ["VALIDATE", "TRANSFORM", "GENERATE_REPORT
 
 const DATA_STEP_TYPES: StepType[] = ["VALIDATE", "TRANSFORM", "GENERATE_REPORT"];
 
-export function needsInputFile(steps: DraftStep[]): boolean {
+export function needsInputFile(steps: { stepType: StepType }[]): boolean {
     return steps.some(step => DATA_STEP_TYPES.includes(step.stepType));
 }
 
