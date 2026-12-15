@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import RedirectIfAuthenticated from "@/auth/RedirectIfAuthenticated.tsx";
 import RequireAuth from "@/auth/RequireAuth.tsx";
 import AppLayout from "@/components/layout/AppLayout.tsx";
+import FilesPage from "@/pages/FilesPage.tsx";
 import LoginPage from "@/pages/LoginPage.tsx";
 import NotFoundPage from "@/pages/NotFoundPage.tsx";
 import RegisterPage from "@/pages/RegisterPage.tsx";
@@ -28,7 +29,7 @@ export const routes: RouteObject[] = [
                     { path: "/workflows/:id", element: <p>Workflow builder (edit)</p> },
                     { path: "/workflows/:id/runs", element: <p>Workflow runs page</p> },
                     { path: "/runs/:id", element: <p>Run page</p> },
-                    { path: "/files", element: <p>Files page</p> },
+                    { path: "/files", element: <FilesPage /> },
                 ],
             },
         ],

@@ -61,6 +61,7 @@ describe("authentication", () => {
         stubFetch({
             "POST auth/refresh-token": () => fail(401),
             "POST auth/login": () => ok({ user: testUser, accessToken: "token-1" }),
+            "GET files": () => ok(emptyPage),
         });
         const router = renderApp("/files");
         const user = userEvent.setup();
@@ -72,7 +73,7 @@ describe("authentication", () => {
         await user.type(screen.getByLabelText("Password"), PASSWORD);
         await user.click(screen.getByRole("button", { name: "Log in" }));
 
-        expect(await screen.findByText("Files page")).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Files" })).toBeTruthy();
         expect(router.state.location.pathname).toBe("/files");
     });
 
@@ -96,6 +97,6 @@ describe("authentication", () => {
         await act(() => router.navigate(-1));
 
         expect(router.state.location.pathname).toBe("/login");
-        expect(screen.queryByText("Files page")).toBeNull();
+        expect(screen.queryByRole("heading", { name: "Files" })).toBeNull();
     });
 });

@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { fail, ok, stubFetch, testUser } from "../../support/api.ts";
+import { emptyPage, fail, ok, stubFetch, testUser } from "../../support/api.ts";
 import { renderApp } from "../../support/render-app.tsx";
 
 async function logIn(password: string) {
@@ -30,12 +30,13 @@ describe("LoginPage", () => {
         stubFetch({
             "POST auth/refresh-token": () => fail(401),
             "POST auth/login": () => ok({ user: testUser, accessToken: "token-1" }),
+            "GET files": () => ok(emptyPage),
         });
         const router = renderApp("/login?next=/files");
 
         await logIn("Passw0rd!");
 
-        await screen.findByText("Files page");
+        await screen.findByRole("heading", { name: "Files" });
         expect(router.state.location.pathname).toBe("/files");
     });
 

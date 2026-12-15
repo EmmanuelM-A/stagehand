@@ -18,4 +18,7 @@ export const settings = {
     api: {
         BASE_PATH: env.VITE_API_BASE_PATH,
     },
+    files: {
+        MAX_UPLOAD_BYTES: env.VITE_MAX_UPLOAD_SIZE_MB * 1024 * 1024,
+    },
 } as const;
