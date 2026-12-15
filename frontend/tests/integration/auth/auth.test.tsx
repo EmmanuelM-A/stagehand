@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { me } from "@/api/auth.ts";
 import { queryClient } from "@/lib/queryClient.ts";
-import { emptyPage, fail, ok, stubFetch, testUser } from "../helpers/api.ts";
-import { renderApp } from "../helpers/renderApp.tsx";
+import { emptyPage, fail, ok, stubFetch, testUser } from "../../support/api.ts";
+import { renderApp } from "../../support/render-app.tsx";
 
 const PASSWORD = "Passw0rd!";
 

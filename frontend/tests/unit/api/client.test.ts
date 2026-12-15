@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { api, setAccessToken } from "@/api/client.ts";
-import { fail, ok, stubFetch } from "../helpers/api.ts";
+import { fail, ok, stubFetch } from "../../support/api.ts";
 
 describe("api client", () => {
     it("refreshes once when two requests get a 401 with an expired token", async () => {

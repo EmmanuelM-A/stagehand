@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { fail, stubFetch } from "../helpers/api.ts";
-import { renderApp } from "../helpers/renderApp.tsx";
+import { fail, stubFetch } from "../../support/api.ts";
+import { renderApp } from "../../support/render-app.tsx";
 
 describe("NotFoundPage", () => {
     it("shows for an unknown URL", async () => {

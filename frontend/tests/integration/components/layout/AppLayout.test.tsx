@@ -1,9 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { ApiError, api } from "@/api/client.ts";
-import { emptyPage, fail, ok, stubFetch, testUser } from "../../helpers/api.ts";
-import { renderApp } from "../../helpers/renderApp.tsx";
+import { api, ApiError } from "@/api/client.ts";
+import { emptyPage, fail, ok, stubFetch, testUser } from "../../../support/api.ts";
+import { renderApp } from "../../../support/render-app.tsx";
 
 describe("AppLayout", () => {
     it("returns to /login on logout, and protected requests fail until the next login", async () => {

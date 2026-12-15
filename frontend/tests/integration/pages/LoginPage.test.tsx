@@ -1,8 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { fail, ok, stubFetch, testUser } from "../helpers/api.ts";
-import { renderApp } from "../helpers/renderApp.tsx";
+import { fail, ok, stubFetch, testUser } from "../../support/api.ts";
+import { renderApp } from "../../support/render-app.tsx";
 
 async function logIn(password: string) {
     const user = userEvent.setup();
