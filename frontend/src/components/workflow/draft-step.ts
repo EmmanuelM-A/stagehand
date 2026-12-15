@@ -18,6 +18,12 @@ export interface DraftStep extends CreateWorkflowStep {
 
 export const STEP_TYPES: StepType[] = ["VALIDATE", "TRANSFORM", "GENERATE_REPORT", "NOTIFY"];
 
+const DATA_STEP_TYPES: StepType[] = ["VALIDATE", "TRANSFORM", "GENERATE_REPORT"];
+
+export function needsInputFile(steps: DraftStep[]): boolean {
+    return steps.some(step => DATA_STEP_TYPES.includes(step.stepType));
+}
+
 export function newDraftStep(stepType: StepType): DraftStep {
     return {
         key: crypto.randomUUID(),
