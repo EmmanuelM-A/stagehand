@@ -233,3 +233,32 @@ Your bug is never in these.
 | `Instant not supported by default` | Bad JWT claim type | JwtService line 74 |
 
 Every one was solvable from the first line plus one line number.
+## Sample Data
+
+`data/sample/products.csv` has 200 orders (January to June 2026) for trying workflows by hand. Upload it on the Files
+page, or pick it when starting a run.
+
+| Column | Notes |
+|---|---|
+| `id` | `ORD-00001` to `ORD-00200` |
+| `date` | ISO dates, oldest first |
+| `product_type` | Electronics, Groceries, Clothing, Home & Garden, Books |
+| `product_name` | A few products per type |
+| `region` | North, South, East, West. Some values have stray spaces (e.g. `West  `) |
+| `sales_channel` | Online, In-store. Some values have a leading space |
+| `qty` | Whole numbers, mostly 1 to 3 |
+| `unit_price`, `amount` | Two decimals; `amount = qty × unit_price` |
+| `payment_status` | PAID (150), PENDING (35), REFUNDED (15) |
+
+### Step configs to try
+
+| Step | Config | Expect |
+|---|---|---|
+| Validate CSV | Required `id, date, amount`; numeric `qty, unit_price, amount`; max rows `500` | Passes |
+| Validate CSV | Max rows `100`, or required column `discount` | Fails with the reason |
+| Transform | `trim`; rename `qty` → `quantity`; filter `payment_status` equals `PAID`; select `date, product_type, region, quantity, amount` | 150 rows, five columns |
+| Transform | Filter `region` equals `West`, with no `trim` first | Padded `West` rows are dropped, so fewer rows than with `trim` |
+| Build report | Group by `product_type`; sum `quantity, amount` (after the Transform above) | One row per product type |
+| Build report | No group by; sum `amount` | One total row |
+| Build report | Group by `region` without a `trim` first | `West` and `West  ` show up as separate groups |
+| Send email | Any message, placed last | Email (or log line) when the run completes |
