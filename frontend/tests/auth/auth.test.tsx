@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { me } from "@/api/auth.ts";
 import { queryClient } from "@/lib/queryClient.ts";
-import { fail, ok, stubFetch, testUser } from "../helpers/api.ts";
+import { emptyPage, fail, ok, stubFetch, testUser } from "../helpers/api.ts";
 import { renderApp } from "../helpers/renderApp.tsx";
 
 const PASSWORD = "Passw0rd!";
@@ -45,14 +45,15 @@ describe("authentication", () => {
         const fetchMock = stubFetch({
             "POST auth/refresh-token": () => ok({ accessToken: "token-1" }),
             "GET auth/me": () => ok(testUser),
+            "GET workflows": () => ok(emptyPage),
         });
         const router = renderApp("/workflows");
         const visited: string[] = [];
         router.subscribe(state => visited.push(state.location.pathname));
 
-        await screen.findByText("Workflows page");
+        await screen.findByText("No workflows yet");
 
-        expect(fetchMock.requests()).toEqual(["POST auth/refresh-token", "GET auth/me"]);
+        expect(fetchMock.requests()).toEqual(["POST auth/refresh-token", "GET auth/me", "GET workflows"]);
         expect(visited).not.toContain("/login");
     });
 
@@ -80,11 +81,12 @@ describe("authentication", () => {
             "POST auth/refresh-token": () => ok({ accessToken: "token-1" }),
             "GET auth/me": () => ok(testUser),
             "POST auth/logout": () => ok(null),
+            "GET workflows": () => ok(emptyPage),
         });
         const router = renderApp("/files", "/workflows");
         const user = userEvent.setup();
 
-        await screen.findByText("Workflows page");
+        await screen.findByText("No workflows yet");
         queryClient.setQueryData(["workflows"], [{ id: "workflow-1" }]);
 
         await user.click(screen.getByRole("button", { name: "Log out" }));

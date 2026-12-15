@@ -5,6 +5,7 @@ import AppLayout from "@/components/layout/AppLayout.tsx";
 import LoginPage from "@/pages/LoginPage.tsx";
 import NotFoundPage from "@/pages/NotFoundPage.tsx";
 import RegisterPage from "@/pages/RegisterPage.tsx";
+import WorkflowsPage from "@/pages/WorkflowsPage.tsx";
 
 export const routes: RouteObject[] = [
     {
@@ -21,7 +22,7 @@ export const routes: RouteObject[] = [
                 element: <AppLayout />,
                 children: [
                     { path: "/", element: <Navigate to="/workflows" replace /> },
-                    { path: "/workflows", element: <p>Workflows page</p> },
+                    { path: "/workflows", element: <WorkflowsPage /> },
                     { path: "/workflows/new", element: <p>Workflow builder (create)</p> },
                     { path: "/workflows/:id", element: <p>Workflow builder (edit)</p> },
                     { path: "/workflows/:id/runs", element: <p>Workflow runs page</p> },

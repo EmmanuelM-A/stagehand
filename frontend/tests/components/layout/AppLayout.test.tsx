@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ApiError, api } from "@/api/client.ts";
-import { fail, ok, stubFetch, testUser } from "../../helpers/api.ts";
+import { emptyPage, fail, ok, stubFetch, testUser } from "../../helpers/api.ts";
 import { renderApp } from "../../helpers/renderApp.tsx";
 
 describe("AppLayout", () => {
@@ -15,7 +15,7 @@ describe("AppLayout", () => {
                 loggedIn = false;
                 return ok(null);
             },
-            "GET workflows": init => (new Headers(init.headers).has("Authorization") ? ok([]) : fail(401)),
+            "GET workflows": init => (new Headers(init.headers).has("Authorization") ? ok(emptyPage) : fail(401)),
         });
         const router = renderApp("/workflows");
 

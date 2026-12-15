@@ -4,6 +4,8 @@ type Handler = (init: RequestInit) => Response | Promise<Response>;
 
 export const testUser = { id: "user-1", email: "user@example.com", role: "USER", createdAt: "2026-01-01T00:00:00Z" };
 
+export const emptyPage = { content: [], page: { size: 10, number: 0, totalElements: 0, totalPages: 0 } };
+
 export function ok(data: unknown, status = 200): Response {
     return Response.json({ success: true, timestamp: "", message: "OK", data }, { status });
 }
