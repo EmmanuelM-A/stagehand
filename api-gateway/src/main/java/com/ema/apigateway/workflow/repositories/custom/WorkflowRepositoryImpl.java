@@ -11,7 +11,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
@@ -63,7 +62,8 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
         try {
             List<Workflow> workflows = entityManager.createQuery(
                     "SELECT workflow FROM Workflow workflow " +
-                        "WHERE workflow.userId = :userId", Workflow.class
+                        "WHERE workflow.userId = :userId " +
+                        "ORDER BY workflow.createdAt DESC, workflow.id", Workflow.class
                 )
                 .setParameter("userId", userId)
                 .setFirstResult((int) pageable.getOffset())
@@ -91,10 +91,10 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     public boolean deleteWorkflowById(UUID workflowId) {
         try {
             int deleted = entityManager.createQuery(
-                "DELETE FROM Workflow workflow " +
-                "WHERE workflow.id = :workflowId"
-            ).setParameter("workflowId", workflowId)
-             .executeUpdate();
+                    "DELETE FROM Workflow workflow " +
+                        "WHERE workflow.id = :workflowId"
+                ).setParameter("workflowId", workflowId)
+                .executeUpdate();
 
             return deleted > 0;
         } catch (Exception e) {
@@ -156,9 +156,9 @@ public class WorkflowRepositoryImpl implements WorkflowRepositoryCustom {
     public boolean workflowExists(UUID workflowId) {
         try {
             Long count = entityManager.createQuery(
-                "SELECT COUNT(workflow) FROM Workflow workflow WHERE workflow.id = :workflowId", Long.class
-            ).setParameter("workflowId", workflowId)
-             .getSingleResult();
+                    "SELECT COUNT(workflow) FROM Workflow workflow WHERE workflow.id = :workflowId", Long.class
+                ).setParameter("workflowId", workflowId)
+                .getSingleResult();
 
             return count > 0;
         } catch (Exception e) {
