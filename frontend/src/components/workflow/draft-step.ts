@@ -1,17 +1,19 @@
 import type {
-    CreateWorkflowStep,
     NotifyConfig,
+    ReplaceWorkflowStep,
     ReportConfig,
     StepConfig,
     StepType,
     TransformConfig,
     ValidateConfig,
+    ViewableWorkflowStep,
 } from "@/api/types.ts";
 
 /**
  * A step being edited in the builder. `key` is client-only, so React can track the step while it moves.
+ * `id` is set on steps that already exist on the backend, so saving keeps them instead of adding new ones.
  */
-export interface DraftStep extends CreateWorkflowStep {
+export interface DraftStep extends ReplaceWorkflowStep {
     key: string;
     config: StepConfig;
 }
@@ -30,6 +32,17 @@ export function newDraftStep(stepType: StepType): DraftStep {
         stepType,
         config: stepType === "TRANSFORM" ? { operations: [] } : {},
     };
+}
+
+export function draftStepFrom({ id, stepType, config }: ViewableWorkflowStep): DraftStep {
+    return { key: id, id, stepType, config };
+}
+
+export function sameSteps(a: DraftStep[], b: DraftStep[]): boolean {
+    const comparable = (steps: DraftStep[]) =>
+        JSON.stringify(steps.map(({ id, stepType, config }) => ({ id, stepType, config })));
+
+    return comparable(a) === comparable(b);
 }
 
 /**

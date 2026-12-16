@@ -28,7 +28,7 @@ export const routes: RouteObject[] = [
                     { path: "/", element: <Navigate to="/workflows" replace /> },
                     { path: "/workflows", element: <WorkflowsPage /> },
                     { path: "/workflows/new", element: <WorkflowBuilderPage /> },
-                    { path: "/workflows/:id", element: <p>Workflow builder (edit)</p> },
+                    { path: "/workflows/:id", element: <WorkflowBuilderPage /> },
                     { path: "/workflows/:id/runs", element: <WorkflowRunsPage /> },
                     { path: "/runs/:id", element: <RunPage /> },
                     { path: "/files", element: <FilesPage /> },
