@@ -13,16 +13,18 @@ interface TagInputProps {
 }
 
 /**
- * Enter, comma or leaving the box turns the text into a chip. Backspace in an empty box removes the last chip.
+ * Enter, comma or leaving the box turns the text into chips, split on commas so a pasted list becomes one chip
+ * per entry. Backspace in an empty box removes the last chip.
  */
 export default function TagInput({ id, value, onChange, placeholder, invalid, describedBy }: TagInputProps) {
     const [text, setText] = useState("");
 
     function commit() {
-        const entry = text.trim();
+        const entries = text.split(",").map(entry => entry.trim()).filter(entry => entry !== "");
         setText("");
 
-        if (entry !== "" && !value.includes(entry)) onChange([...value, entry]);
+        const next = [...new Set([...value, ...entries])];
+        if (next.length !== value.length) onChange(next);
     }
 
     function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {

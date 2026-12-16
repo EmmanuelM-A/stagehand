@@ -15,7 +15,7 @@ export async function addOperation(page: Page, dialog: Locator, label: string) {
 }
 
 export async function addTags(input: Locator, tags: string) {
-    await input.pressSequentially(tags);
+    await input.fill(tags);
     await input.press("Enter");
 }
 
