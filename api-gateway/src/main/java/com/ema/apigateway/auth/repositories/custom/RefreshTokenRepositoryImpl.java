@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,8 +51,8 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
     public void revokeAllTokensForUser(UUID userId) {
         try {
             entityManager.createQuery(
-                "UPDATE RefreshToken token SET token.revoked = true " +
-                    "WHERE token.userId = :userId AND token.revoked = false"
+                "UPDATE RefreshToken token SET token.revoked = true, token.rotatedAt = null " +
+                    "WHERE token.userId = :userId"
             ).setParameter("userId", userId).executeUpdate();
         } catch (PersistenceException e) {
             throw new DatabaseException(
@@ -76,6 +77,49 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepositoryCustom 
             throw new DatabaseException(
                 "An error occurred whilst revoking the token",
                 "TOKEN_REVOCATION_ERROR",
+                e
+            );
+        }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean rotateToken(UUID refreshTokenId, Instant rotatedAt) {
+        try {
+            int updated = entityManager.createQuery(
+                "UPDATE RefreshToken token SET token.revoked = true, token.rotatedAt = :rotatedAt " +
+                    "WHERE token.id = :id AND token.revoked = false"
+            ).setParameter("id", refreshTokenId)
+             .setParameter("rotatedAt", rotatedAt)
+             .executeUpdate();
+
+            return updated > 0;
+        } catch (PersistenceException e) {
+            throw new DatabaseException(
+                "An error occurred whilst rotating the token",
+                "TOKEN_ROTATION_ERROR",
+                e
+            );
+        }
+    }
+
+    // A count query, not an entity load, so it reads the committed row rather than a stale cached entity.
+    @Override
+    public boolean wasRotatedSince(UUID refreshTokenId, Instant since) {
+        try {
+            Long count = entityManager.createQuery(
+                "SELECT COUNT(token) FROM RefreshToken token " +
+                    "WHERE token.id = :id AND token.rotatedAt >= :since",
+                Long.class
+            ).setParameter("id", refreshTokenId)
+             .setParameter("since", since)
+             .getSingleResult();
+
+            return count > 0;
+        } catch (PersistenceException e) {
+            throw new DatabaseException(
+                "An error occurred whilst checking when the token was rotated",
+                "REFRESH_TOKEN_LOOKUP_ERROR",
                 e
             );
         }

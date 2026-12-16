@@ -213,6 +213,49 @@ class RefreshTokenRepositoryTest extends AbstractPostgresTest {
         assertThrows(ConstraintViolationException.class, () -> refreshTokenRepository.revokeToken(null));
     }
 
+    //////////////////////////////////////// rotateToken and wasRotatedSince ////////////////////////////////////////
+
+    @Test
+    void rotate_token_should_revoke_it_and_record_when_it_was_rotated() {
+        RefreshToken saved = persistToken(TestUsers.persistUser(entityManager), "rotate-hash");
+        Instant rotatedAt = Instant.now();
+
+        boolean rotated = refreshTokenRepository.rotateToken(saved.getId(), rotatedAt);
+
+        assertThat(rotated).isTrue();
+        assertThat(refreshTokenRepository.wasRotatedSince(saved.getId(), rotatedAt.minusSeconds(1))).isTrue();
+        assertThat(isRevokedInDatabase(saved.getId())).isTrue();
+    }
+
+    @Test
+    void rotate_token_that_is_already_revoked_should_return_false() {
+        RefreshToken saved = persistRevokedToken(TestUsers.persistUser(entityManager), "rotate-revoked");
+
+        boolean rotated = refreshTokenRepository.rotateToken(saved.getId(), Instant.now());
+
+        assertThat(rotated).isFalse();
+        assertThat(refreshTokenRepository.wasRotatedSince(saved.getId(), Instant.now().minusSeconds(60))).isFalse();
+    }
+
+    @Test
+    void was_rotated_since_should_be_false_for_a_token_revoked_without_rotating_it() {
+        RefreshToken saved = persistToken(TestUsers.persistUser(entityManager), "revoked-not-rotated");
+
+        refreshTokenRepository.revokeToken(saved.getId());
+
+        assertThat(refreshTokenRepository.wasRotatedSince(saved.getId(), Instant.now().minusSeconds(60))).isFalse();
+    }
+
+    @Test
+    void was_rotated_since_should_be_false_when_the_token_was_rotated_earlier() {
+        RefreshToken saved = persistToken(TestUsers.persistUser(entityManager), "rotated-earlier");
+        Instant now = Instant.now();
+
+        refreshTokenRepository.rotateToken(saved.getId(), now.minusSeconds(60));
+
+        assertThat(refreshTokenRepository.wasRotatedSince(saved.getId(), now.minusSeconds(10))).isFalse();
+    }
+
     //////////////////////////////////////// revokeAllTokensForUser (validation only) ////////////////////////////////////////
 
     @Test

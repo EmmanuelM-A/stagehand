@@ -31,7 +31,7 @@ class AuthSettingsTest {
                 "/", "stagehand_refresh_token", "Lax",
                 "01234567890123456789012345678901",
                 "abcdefghijklmnopqrstuvwxyz123456",
-                15, 7
+                15, 7, 10
         );
 
         Set<ConstraintViolation<AuthSettings>> violations = validator.validate(settings);
@@ -45,7 +45,7 @@ class AuthSettingsTest {
                 "/", "stagehand_refresh_token", "Lax",
                 "short_key",
                 "abcdefghijklmnopqrstuvwxyz123456",
-                15, 7
+                15, 7, 10
         );
 
         Set<ConstraintViolation<AuthSettings>> violations = validator.validate(settings);
@@ -60,7 +60,7 @@ class AuthSettingsTest {
                 "/", "stagehand_refresh_token", "Lax",
                 "01234567890123456789012345678901",
                 "short_key",
-                15, 7
+                15, 7, 10
         );
 
         Set<ConstraintViolation<AuthSettings>> violations = validator.validate(settings);

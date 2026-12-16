@@ -9,6 +9,7 @@ import com.ema.apigateway.auth.entities.User;
 import com.ema.apigateway.auth.repositories.RefreshTokenRepository;
 import com.ema.apigateway.auth.repositories.UserRepository;
 import com.ema.apigateway.auth.services.interfaces.PasswordEncoder;
+import com.ema.apigateway.config.settings.AuthSettings;
 import com.ema.apigateway.exceptions.ConflictException;
 import com.ema.apigateway.exceptions.UnauthorizedException;
 import jakarta.transaction.Transactional;
@@ -32,6 +33,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final AuthSettings authSettings;
 
     /**
      * A dummy password hash used to mitigate timing attacks during login
@@ -44,13 +46,15 @@ public class AuthService {
         RefreshTokenRepository refreshTokenRepository,
         JwtService jwtService,
         PasswordEncoder passwordEncoder,
-        TokenService tokenService
+        TokenService tokenService,
+        AuthSettings authSettings
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.authSettings = authSettings;
 
         this.dummyPasswordHash = passwordEncoder.encode("dummyPassword123!@#");
     }
@@ -163,6 +167,11 @@ public class AuthService {
         log.info("The user '{}' has logged out", storedToken.getUserId());
     }
 
+    /**
+     * Rotates the refresh token. Reusing a revoked token revokes every token the user has, unless refresh rotated it
+     * within the reuse grace period: then it gets a fresh pair, so a browser that missed the rotated cookie (e.g. a
+     * page load cut off mid-refresh) stays logged in.
+     */
     @Transactional
     public RefreshedTokens refreshAccessToken(String rawRefreshToken) {
         if(rawRefreshToken == null || rawRefreshToken.isBlank()) {
@@ -184,13 +193,15 @@ public class AuthService {
             throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
         }
 
-        if(storedToken.isRevoked()) {
+        Instant now = Instant.now();
+
+        if(storedToken.isRevoked() && !wasRotatedWithinGrace(storedToken, now)) {
             log.warn("Revoked refresh token reused, revoking all tokens for the user '{}'", userId);
             refreshTokenRepository.revokeAllTokensForUser(userId); // Runs in its own transaction
             throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
         }
 
-        if(storedToken.getExpiresAt().isBefore(Instant.now())) {
+        if(storedToken.getExpiresAt().isBefore(now)) {
             throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
         }
 
@@ -200,12 +211,16 @@ public class AuthService {
                 "INVALID_REFRESH_TOKEN"
             ));
 
-        boolean revoked = refreshTokenRepository.revokeToken(storedToken.getId());
+        if(storedToken.isRevoked()) {
+            log.info("Refresh token reused within the grace period for the user '{}'", userId);
+        } else if(!refreshTokenRepository.rotateToken(storedToken.getId(), now)) {
+            if(!wasRotatedWithinGrace(storedToken, now)) {
+                log.warn("Concurrent refresh token use detected, revoking all tokens for the user '{}'", userId);
+                refreshTokenRepository.revokeAllTokensForUser(userId); // Runs in its own transaction
+                throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
+            }
 
-        if(!revoked) {
-            log.warn("Concurrent refresh token use detected, revoking all tokens for the user '{}'", userId);
-            refreshTokenRepository.revokeAllTokensForUser(userId); // Runs in its own transaction
-            throw new UnauthorizedException("Refresh token is invalid", "INVALID_REFRESH_TOKEN");
+            log.info("Concurrent refresh token use within the grace period for the user '{}'", userId);
         }
 
         RefreshedTokens refreshedTokens = generateNewTokens(dbUser);
@@ -213,6 +228,12 @@ public class AuthService {
         log.debug("New access and refresh tokens issued for the user '{}'", userId);
 
         return refreshedTokens;
+    }
+
+    private boolean wasRotatedWithinGrace(RefreshToken token, Instant now) {
+        Instant graceStart = now.minusSeconds(authSettings.refreshTokenReuseGraceSecs());
+
+        return refreshTokenRepository.wasRotatedSince(token.getId(), graceStart);
     }
 
     public ViewableUser getCurrentUser(@NotNull UUID userId) {

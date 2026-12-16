@@ -36,7 +36,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -98,6 +97,14 @@ class AuthServiceTest extends AbstractPostgresTest {
     private void expireStoredToken(String rawRefreshToken) {
         jdbcTemplate.update(
             "UPDATE refresh_tokens SET expires_at = ? WHERE token_hash = ?",
+            Timestamp.from(Instant.now().minusSeconds(60)),
+            tokenService.hashToken(rawRefreshToken)
+        );
+    }
+
+    private void moveRotationPastGracePeriod(String rawRefreshToken) {
+        jdbcTemplate.update(
+            "UPDATE refresh_tokens SET rotated_at = ? WHERE token_hash = ?",
             Timestamp.from(Instant.now().minusSeconds(60)),
             tokenService.hashToken(rawRefreshToken)
         );
@@ -740,9 +747,10 @@ class AuthServiceTest extends AbstractPostgresTest {
     }
 
     @Test
-    void refresh_with_an_already_rotated_token_should_revoke_every_token_for_that_user() {
+    void refresh_with_a_token_rotated_before_the_grace_period_should_revoke_every_token_for_that_user() {
         ResultOfLogin session = givenLoggedInUser("replay@example.com");
         RefreshedTokens rotated = authService.refreshAccessToken(session.refreshToken());
+        moveRotationPastGracePeriod(session.refreshToken());
 
         assertThrows(
             UnauthorizedException.class,
@@ -750,6 +758,53 @@ class AuthServiceTest extends AbstractPostgresTest {
         );
 
         assertThat(isRevoked(rotated.refreshToken())).isTrue();         // the live token dies too
+    }
+
+    @Test
+    void refresh_with_a_just_rotated_token_should_issue_a_fresh_pair_within_the_grace_period() {
+        ResultOfLogin session = givenLoggedInUser("grace@example.com");
+        RefreshedTokens rotated = authService.refreshAccessToken(session.refreshToken());
+
+        RefreshedTokens reissued = authService.refreshAccessToken(session.refreshToken());
+
+        assertThat(reissued.accessToken()).isNotBlank();
+        assertThat(reissued.refreshToken()).isNotEqualTo(rotated.refreshToken());
+        assertThat(isRevoked(reissued.refreshToken())).isFalse();
+        assertThat(isRevoked(rotated.refreshToken())).isFalse();
+    }
+
+    @Test
+    void refresh_with_a_token_revoked_by_logout_should_get_no_grace_period() {
+        ResultOfLogin session = givenLoggedInUser("logout-grace@example.com");
+        RefreshedTokens rotated = authService.refreshAccessToken(session.refreshToken());
+        ResultOfLogin otherSession = authService.login(new LoginUser("logout-grace@example.com", PASSWORD));
+
+        authService.logout(session.user().id(), rotated.refreshToken());
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.refreshAccessToken(rotated.refreshToken())
+        );
+
+        assertThat(isRevoked(otherSession.refreshToken())).isTrue();
+    }
+
+    @Test
+    void refresh_within_the_grace_period_should_fail_once_reuse_detection_revoked_every_token() {
+        ResultOfLogin session = givenLoggedInUser("family@example.com");
+        authService.refreshAccessToken(session.refreshToken());
+
+        ResultOfLogin stolen = authService.login(new LoginUser("family@example.com", PASSWORD));
+        authService.logout(session.user().id(), stolen.refreshToken());
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.refreshAccessToken(stolen.refreshToken())
+        );
+
+        assertThrows(
+            UnauthorizedException.class,
+            () -> authService.refreshAccessToken(session.refreshToken())
+        );
     }
 
     @Test
@@ -802,7 +857,7 @@ class AuthServiceTest extends AbstractPostgresTest {
     }
 
     @Test
-    void refresh_with_the_same_token_concurrently_should_succeed_only_once() throws Exception {
+    void refresh_with_the_same_token_concurrently_should_give_both_requests_a_fresh_pair() throws Exception {
         ResultOfLogin session = givenLoggedInUser("race@example.com");
 
         int attempts = 2;
@@ -824,20 +879,14 @@ class AuthServiceTest extends AbstractPostgresTest {
             start.countDown();
 
             List<RefreshedTokens> successes = new ArrayList<>();
-            int rejected = 0;
 
             for(Future<RefreshedTokens> future : futures) {
-                try {
-                    successes.add(future.get(30, TimeUnit.SECONDS));
-                } catch (ExecutionException e) {
-                    assertThat(e.getCause()).isInstanceOf(UnauthorizedException.class);
-                    rejected++;
-                }
+                successes.add(future.get(30, TimeUnit.SECONDS));
             }
 
-            assertThat(successes).hasSize(1);
-            assertThat(rejected).isEqualTo(1);
-            assertThat(isRevoked(successes.get(0).refreshToken())).isTrue(); // reuse detection killed the family
+            assertThat(successes).hasSize(2);
+            assertThat(successes.get(0).refreshToken()).isNotEqualTo(successes.get(1).refreshToken());
+            assertThat(successes).allSatisfy(tokens -> assertThat(isRevoked(tokens.refreshToken())).isFalse());
         } finally {
             executor.shutdownNow();
         }

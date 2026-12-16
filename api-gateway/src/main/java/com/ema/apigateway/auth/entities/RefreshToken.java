@@ -34,6 +34,10 @@ public class RefreshToken {
     @Setter
     private boolean revoked;
 
+    // Set only when a refresh rotates the token, so a reuse moments later can fall inside the grace period.
+    @Column(name = "rotated_at")
+    private Instant rotatedAt;
+
     protected RefreshToken() {}
 
     public RefreshToken(UUID userId, String tokenHash, Instant expiresAt) {

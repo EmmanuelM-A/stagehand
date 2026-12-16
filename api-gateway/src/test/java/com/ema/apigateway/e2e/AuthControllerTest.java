@@ -147,6 +147,14 @@ class AuthControllerTest extends AbstractPostgresTest {
         );
     }
 
+    private void moveRotationPastGracePeriod(String rawRefreshToken) {
+        jdbcTemplate.update(
+            "UPDATE refresh_tokens SET rotated_at = ? WHERE token_hash = ?",
+            Timestamp.from(Instant.now().minusSeconds(60)),
+            tokenService.hashToken(rawRefreshToken)
+        );
+    }
+
     // REGISTER
 
     @Test
@@ -818,13 +826,14 @@ class AuthControllerTest extends AbstractPostgresTest {
     }
 
     @Test
-    void refresh_with_an_already_rotated_token_should_return_401_and_kill_the_session()
+    void refresh_with_a_token_rotated_before_the_grace_period_should_return_401_and_kill_the_session()
         throws Exception {
         MvcResult session = login("e2e-replay@example.com");
         String originalToken = refreshTokenFrom(session);
 
         MvcResult rotated = refreshOk(originalToken);
         String liveToken = refreshTokenFrom(rotated);
+        moveRotationPastGracePeriod(originalToken);
 
         mockMvc.perform(post("/api/v1/auth/refresh-token")
                 .cookie(refreshCookie(originalToken)))
@@ -840,12 +849,26 @@ class AuthControllerTest extends AbstractPostgresTest {
         String victimToken = refreshTokenFrom(victim);
 
         refreshOk(victimToken);
+        moveRotationPastGracePeriod(victimToken);
 
         mockMvc.perform(post("/api/v1/auth/refresh-token")
                 .cookie(refreshCookie(victimToken)))
             .andExpect(status().isUnauthorized());
 
         assertThat(isRevoked(refreshTokenFrom(bystander))).isFalse();
+    }
+
+    @Test
+    void refresh_with_a_just_rotated_token_should_return_a_new_cookie_within_the_grace_period() throws Exception {
+        MvcResult session = login("e2e-grace@example.com");
+        String originalToken = refreshTokenFrom(session);
+        String liveToken = refreshTokenFrom(refreshOk(originalToken));
+
+        String reissuedToken = refreshTokenFrom(refreshOk(originalToken));
+
+        assertThat(reissuedToken).isNotEqualTo(liveToken);
+        assertThat(isRevoked(reissuedToken)).isFalse();
+        assertThat(isRevoked(liveToken)).isFalse();
     }
 
     // LOGOUT

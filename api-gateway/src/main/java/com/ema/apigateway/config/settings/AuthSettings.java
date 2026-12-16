@@ -1,5 +1,6 @@
 package com.ema.apigateway.config.settings;
 
+import jakarta.validation.constraints.PositiveOrZero;
 import org.hibernate.validator.constraints.Length;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
@@ -15,6 +16,8 @@ public record AuthSettings(
     @Length(min = 32, message = "Refresh token secret must be at least 32 characters long")
     String refreshTokenSecret,
     int accessTokenExpiryMins,
-    int refreshTokenExpiryDays
+    int refreshTokenExpiryDays,
+    @PositiveOrZero(message = "Refresh token reuse grace period must not be negative")
+    int refreshTokenReuseGraceSecs
 ) {
 }
