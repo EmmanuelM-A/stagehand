@@ -348,4 +348,19 @@ describe("RunPage", () => {
 
         expect(await navigator.clipboard.readText()).toBe("run-1");
     });
+
+    it("shows not found for another user's run", async () => {
+        stubFetch({
+            ...loggedIn,
+            "GET executions/run-1": () => fail(403),
+            "GET executions/run-1/jobs": () => fail(403),
+            "GET executions/run-1/stream": () => fail(403),
+        });
+        renderApp("/runs/run-1");
+
+        const back = await screen.findByRole("link", { name: "Back to workflows" });
+        expect(back.getAttribute("href")).toBe("/workflows");
+        expect(screen.queryByRole("button", { name: "Cancel run" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    });
 });

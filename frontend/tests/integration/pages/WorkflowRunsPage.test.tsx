@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { emptyPage, ok, page, stubFetch, testRun, testStep, testUser, testWorkflow } from "../../support/api.ts";
+import { emptyPage, fail, ok, page, stubFetch, testRun, testStep, testUser, testWorkflow } from "../../support/api.ts";
 import { renderApp } from "../../support/render-app.tsx";
 
 describe("WorkflowRunsPage", () => {
@@ -35,5 +35,19 @@ describe("WorkflowRunsPage", () => {
         const view = await screen.findByRole("link", { name: "View" });
         expect(view.getAttribute("href")).toBe("/runs/run-1");
         expect(screen.queryByText("No runs yet")).toBeNull();
+    });
+
+    it("shows not found for a workflow that doesn't exist", async () => {
+        stubFetch({
+            "POST auth/refresh-token": () => ok({ accessToken: "token-1" }),
+            "GET auth/me": () => ok(testUser),
+            "GET workflows/workflow-9": () => fail(404),
+            "GET workflows/workflow-9/executions": () => fail(404),
+        });
+        renderApp("/workflows/workflow-9/runs");
+
+        const back = await screen.findByRole("link", { name: "Back to workflows" });
+        expect(back.getAttribute("href")).toBe("/workflows");
+        expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
     });
 });

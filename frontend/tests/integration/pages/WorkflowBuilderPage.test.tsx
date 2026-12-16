@@ -367,4 +367,38 @@ describe("WorkflowBuilderPage in edit mode", () => {
         expect(await screen.findByRole("cell", { name: "Monthly import" })).toBeTruthy();
         expect(screen.queryByRole("alertdialog")).toBeNull();
     });
+
+    it("shows not found for a malformed workflow id", async () => {
+        stubFetch({
+            ...loggedIn,
+            "GET workflows/not-a-uuid": () => fail(400),
+            "GET workflows/not-a-uuid/all-steps": () => fail(400),
+        });
+        renderApp("/workflows/not-a-uuid");
+
+        const back = await screen.findByRole("link", { name: "Back to workflows" });
+        expect(back.getAttribute("href")).toBe("/workflows");
+        expect(screen.queryByLabelText("Name")).toBeNull();
+    });
+
+    it("disables Save while saving", async () => {
+        let respond!: () => void;
+        stubEdit({
+            "PATCH workflows/workflow-1": () => new Promise((resolve) => {
+                respond = () => resolve(ok({ ...savedWorkflow, name: "Quarterly import", version: 4 }));
+            }),
+        });
+        const user = await openEditor();
+
+        await rename(user, "Quarterly import");
+        await user.click(screen.getByRole("button", { name: "Save workflow" }));
+
+        const saving = await screen.findByRole("button", { name: "Saving…" });
+        expect(saving.hasAttribute("disabled")).toBe(true);
+
+        respond();
+
+        await waitFor(() => expect(screen.getByRole("button", { name: "Save workflow" }).hasAttribute("disabled"))
+            .toBe(false));
+    });
 });

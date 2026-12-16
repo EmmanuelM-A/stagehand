@@ -50,4 +50,20 @@ describe("LoginPage", () => {
         await waitFor(() => expect(router.state.location.pathname).toBe("/workflows"));
         expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
     });
+
+    it("shows the gateway's field errors under the inputs on a 400 and keeps the email", async () => {
+        stubFetch({
+            "POST auth/refresh-token": () => fail(401),
+            "POST auth/login": () => fail(400, "VALIDATION_ERROR", { email: "Email is not valid" }),
+        });
+        renderApp("/login");
+
+        await logIn("Passw0rd!");
+
+        expect(await screen.findByRole("alert")).toBeTruthy();
+        const email = screen.getByLabelText<HTMLInputElement>("Email");
+        expect(email.getAttribute("aria-invalid")).toBe("true");
+        expect(document.getElementById(email.getAttribute("aria-describedby")!)).toBeTruthy();
+        expect(email.value).toBe(testUser.email);
+    });
 });

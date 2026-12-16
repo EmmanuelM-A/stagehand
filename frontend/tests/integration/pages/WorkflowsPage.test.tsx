@@ -82,4 +82,45 @@ describe("WorkflowsPage", () => {
         await waitFor(() => expect(screen.queryByText("Workflow 1")).toBeNull());
         expect(screen.getByText("Workflow 2")).toBeTruthy();
     });
+
+    it("shows skeleton rows while the list loads", async () => {
+        let respond!: () => void;
+        stubFetch({
+            ...loggedIn,
+            "GET workflows": () => new Promise((resolve) => {
+                respond = () => resolve(ok(page([testWorkflow(1)], 0, 1)));
+            }),
+        });
+        renderApp("/workflows");
+
+        expect((await screen.findByText("Loading workflows…")).closest("[role=status]")).toBeTruthy();
+        expect(screen.queryByRole("table")).toBeNull();
+
+        respond();
+
+        expect(await screen.findByRole("cell", { name: "Workflow 1" })).toBeTruthy();
+        expect(screen.queryByText("Loading workflows…")).toBeNull();
+    });
+
+    it("shows the error with Retry while the gateway is down, and Retry works once it's back", async () => {
+        let up = false;
+        stubFetch({
+            ...loggedIn,
+            "GET workflows": () => {
+                if (!up) throw new TypeError("Failed to fetch");
+                return ok(page([testWorkflow(1)], 0, 1));
+            },
+        });
+        renderApp("/workflows");
+        const user = userEvent.setup();
+
+        const retry = await screen.findByRole("button", { name: "Retry" }, { timeout: 5000 });
+        expect(screen.getByRole("alert")).toBeTruthy();
+
+        up = true;
+        await user.click(retry);
+
+        expect(await screen.findByRole("cell", { name: "Workflow 1" })).toBeTruthy();
+        expect(screen.queryByRole("alert")).toBeNull();
+    }, 10_000);
 });
