@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import type { CreateWorkflow } from "@/api/types.ts";
-import { emptyPage, ok, page, stubFetch, testUser, testWorkflow } from "../../support/api.ts";
+import type { CreateWorkflow, ReplaceWorkflowSteps, UpdateWorkflow } from "@/api/types.ts";
+import { emptyPage, fail, ok, page, stubFetch, testRun, testUser, testWorkflow } from "../../support/api.ts";
 import { renderApp } from "../../support/render-app.tsx";
 
 const loggedIn = {
@@ -183,5 +183,188 @@ describe("WorkflowBuilderPage", () => {
         await user.click(screen.getByRole("link", { name: "Workflows" }));
 
         expect(await screen.findByRole("cell", { name: "Workflow 1" })).toBeTruthy();
+    });
+});
+
+const savedWorkflow = { ...testWorkflow(1), name: "Monthly import", version: 3 };
+
+const savedSteps = [
+    { id: "step-0", stepOrder: 0, stepType: "VALIDATE", config: JSON.stringify({ requiredColumns: ["date"] }) },
+    { id: "step-1", stepOrder: 1, stepType: "NOTIFY", config: JSON.stringify({ message: "Done" }) },
+];
+
+type StepsBody = Omit<ReplaceWorkflowSteps, "steps"> & { steps: { id?: string; stepType: string; config: string }[] };
+
+function stubEdit(overrides: Parameters<typeof stubFetch>[0] = {}) {
+    const patches: UpdateWorkflow[] = [];
+    const puts: StepsBody[] = [];
+    const fetchMock = stubFetch({
+        ...loggedIn,
+        "GET workflows": () => ok(page([savedWorkflow], 0, 1)),
+        "GET workflows/workflow-1": () => ok(savedWorkflow),
+        "GET workflows/workflow-1/all-steps": () => ok(savedSteps),
+        "PATCH workflows/workflow-1": (init) => {
+            const body = JSON.parse(init.body as string) as UpdateWorkflow;
+            patches.push(body);
+            return ok({ ...savedWorkflow, name: body.newName, version: body.version + 1 });
+        },
+        "PUT workflows/workflow-1/steps": (init) => {
+            const body = JSON.parse(init.body as string) as StepsBody;
+            puts.push(body);
+            return ok(body.steps.map((step, i) => ({ ...step, id: step.id ?? `new-${i}`, stepOrder: i })));
+        },
+        ...overrides,
+    });
+
+    return { patches, puts, fetchMock };
+}
+
+async function openEditor() {
+    renderApp("/workflows/workflow-1");
+    const name = await screen.findByLabelText("Name");
+    await waitFor(() => expect((name as HTMLInputElement).value).toBe("Monthly import"));
+
+    return userEvent.setup();
+}
+
+async function rename(user: UserEvent, name: string) {
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), name);
+}
+
+async function editNotifyMessage(user: UserEvent, message: string) {
+    await user.click(screen.getByRole("button", { name: /Send email/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.clear(within(dialog).getByLabelText("Message (optional)"));
+    await user.type(within(dialog).getByLabelText("Message (optional)"), message);
+    await finish(user, dialog);
+}
+
+describe("WorkflowBuilderPage in edit mode", () => {
+    it("loads the workflow's name and steps", async () => {
+        stubEdit();
+        await openEditor();
+
+        expect(screen.getByRole("heading", { name: "Edit workflow" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: /Validate CSV/ })).toBeTruthy();
+        expect(screen.getByRole("button", { name: /Send email/ })).toBeTruthy();
+    });
+
+    it("sends only the PATCH when only the name changed", async () => {
+        const { patches, fetchMock } = stubEdit();
+        const user = await openEditor();
+
+        await rename(user, "Quarterly import");
+        await user.click(screen.getByRole("button", { name: "Save workflow" }));
+
+        await waitFor(() => expect(patches).toEqual([{ newName: "Quarterly import", version: 3 }]));
+        expect(fetchMock.requests()).not.toContain("PUT workflows/workflow-1/steps");
+    });
+
+    it("sends only the PUT when only the steps changed, keeping existing step ids", async () => {
+        const { puts, fetchMock } = stubEdit();
+        const user = await openEditor();
+
+        await editNotifyMessage(user, "All done");
+        await user.click(screen.getByRole("button", { name: "Remove step 1" }));
+        await finish(user, await addStep(user, "Build report"));
+        await user.click(screen.getByRole("button", { name: "Save workflow" }));
+
+        await waitFor(() => expect(puts).toHaveLength(1));
+        expect(fetchMock.requests()).not.toContain("PATCH workflows/workflow-1");
+        expect(puts[0].version).toBe(3);
+        expect(puts[0].steps.map(({ id, stepType, config }) => ({ id, stepType, config: JSON.parse(config) })))
+            .toEqual([
+                { id: "step-1", stepType: "NOTIFY", config: { message: "All done" } },
+                { id: undefined, stepType: "GENERATE_REPORT", config: {} },
+            ]);
+    });
+
+    it("renames and edits steps in one save, using the version from the rename for the steps", async () => {
+        const { patches, puts } = stubEdit();
+        const user = await openEditor();
+
+        await rename(user, "Quarterly import");
+        await editNotifyMessage(user, "All done");
+        await user.click(screen.getByRole("button", { name: "Save workflow" }));
+
+        await waitFor(() => expect(puts).toHaveLength(1));
+        expect(patches).toEqual([{ newName: "Quarterly import", version: 3 }]);
+        expect(puts[0].version).toBe(4);
+    });
+
+    it("offers a reload on a version conflict, and Reload shows the latest version", async () => {
+        let latest = savedWorkflow;
+        const { puts } = stubEdit({
+            "GET workflows/workflow-1": () => ok(latest),
+            "PUT workflows/workflow-1/steps": () => {
+                latest = { ...savedWorkflow, name: "Changed elsewhere", version: 4 };
+                return fail(409, "WORKFLOW_UPDATE_CONFLICT");
+            },
+        });
+        const user = await openEditor();
+
+        await editNotifyMessage(user, "All done");
+        await user.click(screen.getByRole("button", { name: "Save workflow" }));
+        await user.click(await screen.findByRole("button", { name: "Reload" }));
+
+        await waitFor(() => expect((screen.getByLabelText("Name") as HTMLInputElement).value)
+            .toBe("Changed elsewhere"));
+        expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+        expect(screen.queryByRole("alert")).toBeNull();
+        expect(puts).toHaveLength(0);
+    });
+
+    it("links to the active run when the steps can't change while a run is in progress", async () => {
+        stubEdit({
+            "PUT workflows/workflow-1/steps": () => fail(409, "WORKFLOW_HAS_ACTIVE_EXECUTION"),
+            "GET workflows/workflow-1/executions": () => ok(page(
+                [{ ...testRun("run-2"), status: "RUNNING" }, { ...testRun("run-1"), status: "COMPLETED" }],
+                0,
+                2,
+            )),
+        });
+        const user = await openEditor();
+
+        await editNotifyMessage(user, "All done");
+        await user.click(screen.getByRole("button", { name: "Save workflow" }));
+
+        const link = await screen.findByRole("link", { name: "View the run" });
+        expect(link.getAttribute("href")).toBe("/runs/run-2");
+        expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+    });
+
+    it("asks before leaving with unsaved changes", async () => {
+        stubEdit();
+        const user = await openEditor();
+
+        await rename(user, "Unsaved name");
+        await user.click(screen.getByRole("link", { name: "Workflows" }));
+
+        const dialog = await screen.findByRole("alertdialog");
+        await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+        expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Unsaved name");
+
+        await user.click(screen.getByRole("link", { name: "Workflows" }));
+        await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Leave" }));
+
+        expect(await screen.findByRole("cell", { name: "Monthly import" })).toBeTruthy();
+    });
+
+    it("leaves without asking after saving", async () => {
+        const { patches } = stubEdit();
+        const user = await openEditor();
+
+        await rename(user, "Quarterly import");
+        await user.click(screen.getByRole("button", { name: "Save workflow" }));
+        await waitFor(() => expect(patches).toHaveLength(1));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Save workflow" }).hasAttribute("disabled"))
+            .toBe(false));
+
+        await user.click(screen.getByRole("link", { name: "Workflows" }));
+
+        expect(await screen.findByRole("cell", { name: "Monthly import" })).toBeTruthy();
+        expect(screen.queryByRole("alertdialog")).toBeNull();
     });
 });

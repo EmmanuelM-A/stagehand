@@ -68,9 +68,9 @@ export function noContent(): Response {
     return new Response(null, { status: 204 });
 }
 
-export function fail(status: number): Response {
+export function fail(status: number, code = "ERROR"): Response {
     return Response.json(
-        { success: false, timestamp: "", message: "Failed", error: { code: "ERROR", details: null, stackTrace: null } },
+        { success: false, timestamp: "", message: "Failed", error: { code, details: null, stackTrace: null } },
         { status },
     );
 }
