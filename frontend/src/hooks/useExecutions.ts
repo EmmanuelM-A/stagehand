@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     cancelExecution,
@@ -55,22 +55,30 @@ export type ExecutionStreamStatus = "connecting" | "open" | "reconnecting" | "er
 
 interface ExecutionStreamState {
     executionId: string;
+    generation: number;
     status: ExecutionStreamStatus;
     error: Error | null;
 }
 
 /**
  * Keeps the cached execution and its job list up to date while the component is mounted,
- * and reports the state of the connection.
+ * and reports the state of the connection. `reconnect` reopens a stream the server closed, e.g. after a retry.
  */
 export function useExecutionStream(executionId: string) {
     const queryClient = useQueryClient();
-    const [state, setState] = useState<ExecutionStreamState>({ executionId, status: "connecting", error: null });
+    const [generation, setGeneration] = useState(0);
+    const [state, setState] = useState<ExecutionStreamState>({
+        executionId,
+        generation,
+        status: "connecting",
+        error: null,
+    });
+    const reconnect = useCallback(() => setGeneration(current => current + 1), []);
 
     useEffect(() => {
         const controller = new AbortController();
         const setStatus = (status: ExecutionStreamStatus, error: Error | null = null) => {
-            if (!controller.signal.aborted) setState({ executionId, status, error });
+            if (!controller.signal.aborted) setState({ executionId, generation, status, error });
         };
         const detailKey = queryKeys.executions.detail(executionId);
         const refetchJobs = () =>
@@ -104,8 +112,10 @@ export function useExecutionStream(executionId: string) {
             });
 
         return () => controller.abort();
-    }, [executionId, queryClient]);
+    }, [executionId, generation, queryClient]);
 
-    if (state.executionId !== executionId) return { status: "connecting" as const, error: null };
-    return { status: state.status, error: state.error };
+    if (state.executionId !== executionId || state.generation !== generation) {
+        return { status: "connecting" as const, error: null, reconnect };
+    }
+    return { status: state.status, error: state.error, reconnect };
 }

@@ -4,13 +4,7 @@ import RelativeTime from "@/components/common/RelativeTime.tsx";
 import StatusBadge from "@/components/common/StatusBadge.tsx";
 import { buttonVariants } from "@/components/ui/button.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
-import { formatDuration } from "@/lib/dates.ts";
-
-function duration({ startedAt, finishedAt }: Execution): string {
-    if (!startedAt || !finishedAt) return "—";
-
-    return formatDuration(new Date(finishedAt).getTime() - new Date(startedAt).getTime());
-}
+import { formatElapsed } from "@/lib/dates.ts";
 
 export default function RunTable({ runs }: { runs: Execution[] }) {
     return (
@@ -34,7 +28,7 @@ export default function RunTable({ runs }: { runs: Execution[] }) {
                         <TableCell className="text-muted-foreground">
                             {run.finishedAt ? <RelativeTime value={run.finishedAt} /> : "—"}
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{duration(run)}</TableCell>
+                        <TableCell className="text-muted-foreground">{formatElapsed(run.startedAt, run.finishedAt)}</TableCell>
                         <TableCell className="text-right">
                             <Link
                                 to={`/runs/${run.id}`}

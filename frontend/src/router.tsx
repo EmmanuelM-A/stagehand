@@ -6,6 +6,7 @@ import FilesPage from "@/pages/FilesPage.tsx";
 import LoginPage from "@/pages/LoginPage.tsx";
 import NotFoundPage from "@/pages/NotFoundPage.tsx";
 import RegisterPage from "@/pages/RegisterPage.tsx";
+import RunPage from "@/pages/RunPage.tsx";
 import WorkflowBuilderPage from "@/pages/WorkflowBuilderPage.tsx";
 import WorkflowRunsPage from "@/pages/WorkflowRunsPage.tsx";
 import WorkflowsPage from "@/pages/WorkflowsPage.tsx";
@@ -29,7 +30,7 @@ export const routes: RouteObject[] = [
                     { path: "/workflows/new", element: <WorkflowBuilderPage /> },
                     { path: "/workflows/:id", element: <p>Workflow builder (edit)</p> },
                     { path: "/workflows/:id/runs", element: <WorkflowRunsPage /> },
-                    { path: "/runs/:id", element: <p>Run page</p> },
+                    { path: "/runs/:id", element: <RunPage /> },
                     { path: "/files", element: <FilesPage /> },
                 ],
             },

@@ -37,3 +37,9 @@ export function formatDuration(milliseconds: number): string {
 
     return `${seconds}s`;
 }
+
+export function formatElapsed(startedAt: string | null, finishedAt: string | null): string {
+    if (!startedAt || !finishedAt) return "—";
+
+    return formatDuration(new Date(finishedAt).getTime() - new Date(startedAt).getTime());
+}
