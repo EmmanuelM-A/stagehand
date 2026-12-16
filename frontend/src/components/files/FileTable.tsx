@@ -5,6 +5,7 @@ import RelativeTime from "@/components/common/RelativeTime.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
 import { useDownloadUrl } from "@/hooks/useFiles.ts";
+import { Spinner } from "@/components/ui/spinner.tsx";
 
 export default function FileTable({ files }: { files: StoredFile[] }) {
     const downloadUrl = useDownloadUrl();
@@ -44,6 +45,7 @@ export default function FileTable({ files }: { files: StoredFile[] }) {
                                     disabled={preparing}
                                     onClick={() => handleDownload(file.id)}
                                 >
+                                    {preparing && <Spinner aria-hidden />}
                                     {preparing ? "Preparing…" : "Download"}
                                 </Button>
                             </TableCell>

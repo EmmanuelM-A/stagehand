@@ -7,6 +7,7 @@ import Pagination from "@/components/common/Pagination.tsx";
 import { buttonVariants } from "@/components/ui/button.tsx";
 import WorkflowTable from "@/components/workflow/WorkflowTable.tsx";
 import { useWorkflows } from "@/hooks/useWorkflows.ts";
+import TableSkeleton from "@/components/common/TableSkeleton.tsx";
 
 const PAGE_SIZE = 10;
 
@@ -40,7 +41,7 @@ export default function WorkflowsPage() {
                 <Link to="/workflows/new" className={buttonVariants()}>New workflow</Link>
             </div>
 
-            {isPending && <p className="text-sm text-muted-foreground">Loading workflows…</p>}
+            {isPending && <TableSkeleton label="Loading workflows…" />}
 
             {error && <ErrorAlert error={error} onRetry={() => void refetch()} />}
 

@@ -15,6 +15,7 @@ import {
     useUpdateWorkflow,
     useWorkflow,
 } from "@/hooks/useWorkflows.ts";
+import PageError from "@/components/common/PageError.tsx";
 
 const EMPTY_DRAFT: WorkflowDraft = { name: "", steps: [] };
 
@@ -92,8 +93,10 @@ function EditWorkflow({ workflowId }: { workflowId: string }) {
     const loadError = workflow.error ?? steps.error;
     if (loadError) {
         return (
-            <ErrorAlert
+            <PageError
                 error={loadError}
+                backTo="/workflows"
+                backLabel="Back to workflows"
                 onRetry={() => void Promise.all([workflow.refetch(), steps.refetch()])}
             />
         );

@@ -8,6 +8,8 @@ import RunTable from "@/components/run/RunTable.tsx";
 import StartRunDialog from "@/components/run/StartRunDialog.tsx";
 import { Button, buttonVariants } from "@/components/ui/button.tsx";
 import { useWorkflow, useWorkflowExecutions } from "@/hooks/useWorkflows.ts";
+import PageError from "@/components/common/PageError.tsx";
+import TableSkeleton from "@/components/common/TableSkeleton.tsx";
 
 const PAGE_SIZE = 10;
 
@@ -33,7 +35,16 @@ export default function WorkflowRunsPage() {
         }
     }, [runs.data, setSearchParams]);
 
-    if (workflow.error) return <ErrorAlert error={workflow.error} onRetry={() => void workflow.refetch()} />;
+    if (workflow.error) {
+        return (
+            <PageError
+                error={workflow.error}
+                backTo="/workflows"
+                backLabel="Back to workflows"
+                onRetry={() => void workflow.refetch()}
+            />
+        );
+    }
 
     return (
         <div className="flex flex-col gap-6">
@@ -48,7 +59,7 @@ export default function WorkflowRunsPage() {
                 </div>
             </div>
 
-            {runs.isPending && <p className="text-sm text-muted-foreground">Loading runs…</p>}
+            {runs.isPending && <TableSkeleton label="Loading runs…" />}
 
             {runs.error && <ErrorAlert error={runs.error} onRetry={() => void runs.refetch()} />}
 

@@ -25,6 +25,7 @@ import {
 import StepEditor from "@/components/workflow/StepEditor.tsx";
 import StepList from "@/components/workflow/StepList.tsx";
 import StepTypeLabel from "@/components/workflow/StepTypeLabel.tsx";
+import { Spinner } from "@/components/ui/spinner.tsx";
 
 const workflowSchema = z.object({
     name: z.string().trim().min(1, "Name is required").max(255, "Name must be 255 characters or fewer"),
@@ -118,6 +119,7 @@ export default function WorkflowEditor({ title, initial, pending, onSave, childr
             <div className="flex items-center justify-between gap-4">
                 <h1 className="text-2xl font-semibold">{title}</h1>
                 <Button onClick={() => void handleSave()} disabled={pending}>
+                    {pending && <Spinner aria-hidden />}
                     {pending ? "Saving…" : "Save workflow"}
                 </Button>
             </div>

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog.tsx";
 import { needsInputFile } from "@/components/workflow/draft-step.ts";
 import { useAllWorkflowSteps, useStartExecution } from "@/hooks/useWorkflows.ts";
+import { Spinner } from "@/components/ui/spinner.tsx";
 
 interface StartRunDialogProps {
     workflow: Pick<ViewableWorkflow, "id" | "name">;
@@ -81,6 +82,7 @@ export default function StartRunDialog({ workflow, onClose }: StartRunDialogProp
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose} disabled={startExecution.isPending}>Cancel</Button>
                     <Button onClick={handleStart} disabled={!canStart || startExecution.isPending}>
+                        {startExecution.isPending && <Spinner aria-hidden />}
                         {startExecution.isPending ? "Starting…" : "Start run"}
                     </Button>
                 </DialogFooter>

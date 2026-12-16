@@ -8,6 +8,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx";
+import { Spinner } from "@/components/ui/spinner.tsx";
 
 interface ConfirmDialogProps {
     open: boolean;
@@ -47,6 +48,7 @@ export default function ConfirmDialog({
                         disabled={pending}
                         onClick={onConfirm}
                     >
+                        {pending && <Spinner aria-hidden />}
                         {pending ? "Working…" : confirmLabel}
                     </AlertDialogAction>
                 </AlertDialogFooter>

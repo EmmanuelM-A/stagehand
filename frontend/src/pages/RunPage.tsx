@@ -23,6 +23,9 @@ import {
     useRetryExecution,
 } from "@/hooks/useExecutions.ts";
 import { useDownloadUrl } from "@/hooks/useFiles.ts";
+import PageError from "@/components/common/PageError.tsx";
+import TableSkeleton from "@/components/common/TableSkeleton.tsx";
+import { Spinner } from "@/components/ui/spinner.tsx";
 
 const PAGE_SIZE = 10;
 
@@ -77,7 +80,16 @@ export default function RunPage() {
         });
     }
 
-    if (execution.error) return <ErrorAlert error={execution.error} onRetry={() => void execution.refetch()} />;
+    if (execution.error) {
+        return (
+            <PageError
+                error={execution.error}
+                backTo="/workflows"
+                backLabel="Back to workflows"
+                onRetry={() => void execution.refetch()}
+            />
+        );
+    }
     if (!execution.data) return <p className="text-sm text-muted-foreground">Loading run…</p>;
 
     const run = execution.data;
@@ -101,6 +113,7 @@ export default function RunPage() {
                     )}
                     {run.status === "FAILED" && (
                         <Button onClick={handleRetry} disabled={retryExecution.isPending}>
+                            {retryExecution.isPending && <Spinner aria-hidden />}
                             {retryExecution.isPending ? "Retrying…" : "Retry from failed step"}
                         </Button>
                     )}
@@ -110,6 +123,7 @@ export default function RunPage() {
                             disabled={downloadUrl.isPending}
                             onClick={() => handleDownloadReport(reportFileId)}
                         >
+                            {downloadUrl.isPending && <Spinner aria-hidden />}
                             {downloadUrl.isPending ? "Preparing…" : "Download report"}
                         </Button>
                     )}
@@ -142,7 +156,7 @@ export default function RunPage() {
 
             <section className="flex flex-col gap-3">
                 <h2 className="text-lg font-semibold">Steps</h2>
-                {jobs.isPending && <p className="text-sm text-muted-foreground">Loading steps…</p>}
+                {jobs.isPending && <TableSkeleton label="Loading steps…" rows={3} />}
                 {jobs.error && <ErrorAlert error={jobs.error} onRetry={() => void jobs.refetch()} />}
                 {jobs.data && (
                     <>

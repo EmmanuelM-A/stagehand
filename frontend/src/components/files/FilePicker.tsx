@@ -4,6 +4,7 @@ import RelativeTime from "@/components/common/RelativeTime.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { useFiles } from "@/hooks/useFiles.ts";
 import { cn } from "cn";
+import TableSkeleton from "@/components/common/TableSkeleton.tsx";
 
 const PICKER_SIZE = 100;
 
@@ -32,7 +33,7 @@ export default function FilePicker({ selectedId, onSelect }: FilePickerProps) {
                 onChange={event => setSearch(event.target.value)}
             />
 
-            {isPending && <p className="text-sm text-muted-foreground">Loading files…</p>}
+            {isPending && <TableSkeleton label="Loading files…" rows={3} />}
 
             {error && <ErrorAlert error={error} onRetry={() => void refetch()} />}
 

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from "react-router";
 import { useAuth } from "@/auth/useAuth.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { cn } from "cn";
+import { Spinner } from "@/components/ui/spinner.tsx";
 
 const NAV_LINKS = [
     { to: "/workflows", label: "Workflows" },
@@ -42,6 +43,7 @@ export default function AppLayout() {
                     <div className="ml-auto flex items-center gap-3 text-sm">
                         <span className="text-muted-foreground">{user?.email}</span>
                         <Button variant="outline" size="sm" onClick={handleLogout} disabled={loggingOut}>
+                            {loggingOut && <Spinner aria-hidden />}
                             {loggingOut ? "Logging out…" : "Log out"}
                         </Button>
                     </div>

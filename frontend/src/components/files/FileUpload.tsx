@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { settings } from "@/config";
 import { useUploadFile } from "@/hooks/useFiles.ts";
 import { cn } from "cn";
+import { Spinner } from "@/components/ui/spinner.tsx";
 
 const MAX_UPLOAD_MB = settings.files.MAX_UPLOAD_BYTES / (1024 * 1024);
 
@@ -67,6 +68,7 @@ export default function FileUpload({ onUploaded }: { onUploaded: (file: StoredFi
                         : `Drop a CSV file here (up to ${MAX_UPLOAD_MB} MB), or`}
                 </p>
                 <Button variant="outline" disabled={upload.isPending} onClick={() => inputRef.current?.click()}>
+                    {upload.isPending && <Spinner aria-hidden />}
                     Choose file
                 </Button>
                 <input

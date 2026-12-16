@@ -8,6 +8,7 @@ import Pagination from "@/components/common/Pagination.tsx";
 import FileTable from "@/components/files/FileTable.tsx";
 import FileUpload from "@/components/files/FileUpload.tsx";
 import { useFiles } from "@/hooks/useFiles.ts";
+import TableSkeleton from "@/components/common/TableSkeleton.tsx";
 
 const PAGE_SIZE = 10;
 
@@ -36,7 +37,7 @@ export default function FilesPage() {
 
             <FileUpload onUploaded={file => toast.success(`Uploaded ${file.originalFilename}`)} />
 
-            {isPending && <p className="text-sm text-muted-foreground">Loading files…</p>}
+            {isPending && <TableSkeleton label="Loading files…" />}
 
             {error && <ErrorAlert error={error} onRetry={() => void refetch()} />}
 

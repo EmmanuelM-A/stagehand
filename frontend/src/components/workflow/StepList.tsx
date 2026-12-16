@@ -18,7 +18,7 @@ export default function StepList({ steps, onEdit, onMove, onRemove }: StepListPr
                     <button
                         type="button"
                         onClick={() => onEdit(index)}
-                        className="flex flex-1 items-center gap-3 rounded-md p-2 text-left hover:bg-muted"
+                        className="flex flex-1 items-center gap-3 rounded-md p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
                         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium">
                             {index + 1}

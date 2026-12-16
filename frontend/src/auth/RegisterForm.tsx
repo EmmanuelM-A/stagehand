@@ -8,6 +8,8 @@ import { useAuth } from "@/auth/useAuth.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import ErrorAlert from "@/components/common/ErrorAlert.tsx";
+import { Spinner } from "@/components/ui/spinner.tsx";
 
 const registerSchema = z.object({
     email: z.email("Email must be a valid email").max(255, "Email must be 255 characters or fewer"),
@@ -32,12 +34,12 @@ export default function RegisterForm() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-    const [formError, setFormError] = useState<string | null>(null);
+    const [submitError, setSubmitError] = useState<unknown>(null);
     const [submitting, setSubmitting] = useState(false);
 
     async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
-        setFormError(null);
+        setSubmitError(null);
 
         const parsed = registerSchema.safeParse({ email, password });
         if (!parsed.success) {
@@ -53,11 +55,9 @@ export default function RegisterForm() {
             await register(parsed.data.email, parsed.data.password);
             void navigate(safeNextPath(searchParams.get("next"), "/workflows"), { replace: true });
         } catch (error) {
+            setSubmitError(error);
             if (error instanceof ApiError) {
-                setFormError(error.message);
                 setFieldErrors({ email: error.details?.email, password: error.details?.password });
-            } else {
-                setFormError("Something went wrong. Please try again.");
             }
         } finally {
             setSubmitting(false);
@@ -68,7 +68,7 @@ export default function RegisterForm() {
         <form onSubmit={handleSubmit} noValidate className="flex w-full max-w-sm flex-col gap-4">
             <h1 className="text-2xl font-semibold">Create an account</h1>
 
-            {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+            {submitError !== null && <ErrorAlert error={submitError} />}
 
             <div className="flex flex-col gap-2">
                 <Label htmlFor="register-email">Email</Label>
@@ -107,6 +107,7 @@ export default function RegisterForm() {
             </div>
 
             <Button type="submit" disabled={submitting}>
+                {submitting && <Spinner aria-hidden />}
                 {submitting ? "Creating account…" : "Create account"}
             </Button>
 
