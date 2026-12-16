@@ -33,6 +33,8 @@ export interface ExecutionStreamHandlers {
     onSnapshot: (snapshot: ExecutionSnapshot) => void;
     onRun: (event: ExecutionEvent) => void;
     onJob: (event: ExecutionEvent) => void;
+    onOpen: () => void;
+    onReconnecting: () => void;
 }
 
 class StreamUnauthorizedError extends Error {}
@@ -61,7 +63,10 @@ export async function streamExecution(
 
                 async onopen(response) {
                     const contentType = response.headers.get("content-type") ?? "";
-                    if (response.ok && contentType.startsWith("text/event-stream")) return;
+                    if (response.ok && contentType.startsWith("text/event-stream")) {
+                        handlers.onOpen();
+                        return;
+                    }
                     if (response.status === 401) throw new StreamUnauthorizedError();
                     if (response.status >= 400 && response.status < 500) {
                         throw new StreamFatalError(`Execution stream rejected with status ${response.status}`);
@@ -97,6 +102,7 @@ export async function streamExecution(
 
                 onerror(error) {
                     if (error instanceof StreamUnauthorizedError || error instanceof StreamFatalError) throw error;
+                    handlers.onReconnecting();
                 },
             });
 
@@ -109,6 +115,7 @@ export async function streamExecution(
                 handleUnauthorized();
                 return;
             }
+            handlers.onReconnecting();
         }
     }
 }

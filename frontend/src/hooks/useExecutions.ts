@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     cancelExecution,
@@ -51,14 +51,27 @@ export function useRetryExecution() {
     return useExecutionMutation(retryExecution);
 }
 
+export type ExecutionStreamStatus = "connecting" | "open" | "reconnecting" | "error" | "closed";
+
+interface ExecutionStreamState {
+    executionId: string;
+    status: ExecutionStreamStatus;
+    error: Error | null;
+}
+
 /**
- * Keeps the cached execution and its job list up to date while the component is mounted.
+ * Keeps the cached execution and its job list up to date while the component is mounted,
+ * and reports the state of the connection.
  */
 export function useExecutionStream(executionId: string) {
     const queryClient = useQueryClient();
+    const [state, setState] = useState<ExecutionStreamState>({ executionId, status: "connecting", error: null });
 
     useEffect(() => {
         const controller = new AbortController();
+        const setStatus = (status: ExecutionStreamStatus, error: Error | null = null) => {
+            if (!controller.signal.aborted) setState({ executionId, status, error });
+        };
         const detailKey = queryKeys.executions.detail(executionId);
         const refetchJobs = () =>
             queryClient.invalidateQueries({ queryKey: queryKeys.executions.jobPages(executionId) });
@@ -82,10 +95,17 @@ export function useExecutionStream(executionId: string) {
             onJob: () => {
                 void refetchJobs();
             },
-        }, controller.signal).catch((error: unknown) => {
-            console.error("Execution stream stopped", error);
-        });
+            onOpen: () => setStatus("open"),
+            onReconnecting: () => setStatus("reconnecting"),
+        }, controller.signal)
+            .then(() => setStatus("closed"))
+            .catch((error: unknown) => {
+                setStatus("error", error instanceof Error ? error : new Error(String(error)));
+            });
 
         return () => controller.abort();
     }, [executionId, queryClient]);
+
+    if (state.executionId !== executionId) return { status: "connecting" as const, error: null };
+    return { status: state.status, error: state.error };
 }
