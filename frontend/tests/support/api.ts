@@ -42,6 +42,20 @@ export function testRun(id: string, workflowId = "workflow-1") {
     };
 }
 
+export function testJob(stepOrder: number, stepType: string, status = "PENDING") {
+    return {
+        id: `job-${stepOrder}`,
+        stepId: `step-${stepOrder}`,
+        stepOrder,
+        stepType,
+        status,
+        attemptCount: 1,
+        lastError: null as string | null,
+        startedAt: null,
+        finishedAt: null,
+    };
+}
+
 export function page<T>(content: T[], number: number, totalElements: number, size = 10) {
     return { content, page: { size, number, totalElements, totalPages: Math.ceil(totalElements / size) } };
 }
@@ -59,6 +73,35 @@ export function fail(status: number): Response {
         { success: false, timestamp: "", message: "Failed", error: { code: "ERROR", details: null, stackTrace: null } },
         { status },
     );
+}
+
+/**
+ * A server-sent event stream the test writes to. It stays open until `close` is called or the request is aborted.
+ */
+export function eventStream(init: RequestInit) {
+    const encoder = new TextEncoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    let closed = false;
+    const body = new ReadableStream<Uint8Array>({
+        start: (streamController) => {
+            controller = streamController;
+        },
+    });
+
+    function close() {
+        if (closed) return;
+        closed = true;
+        controller.close();
+    }
+
+    init.signal?.addEventListener("abort", close);
+
+    return {
+        response: new Response(body, { headers: { "Content-Type": "text/event-stream" } }),
+        send: (event: string, data: unknown) =>
+            controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)),
+        close,
+    };
 }
 
 function requestKey(input: string, init?: RequestInit): string {
