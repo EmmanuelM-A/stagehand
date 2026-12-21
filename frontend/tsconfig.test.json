@@ -3,5 +3,6 @@
 	"compilerOptions": {
 		"tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo"
 	},
-	"include": ["tests"]
+	"include": ["tests"],
+	"exclude": ["tests/e2e"]
 }

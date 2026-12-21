@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
         test: {
             environment: "jsdom",
             setupFiles: ["./tests/setup.ts"],
-            exclude: [...configDefaults.exclude, "e2e/**"],
+            exclude: [...configDefaults.exclude, "tests/e2e/**"],
         },
         server: {
             proxy: {

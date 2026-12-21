@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type APIRequestContext, type APIResponse } from "@playwright/test";
 import type { TestUser } from "./users.ts";
 
-export const SAMPLE_CSV = new URL("../../../data/sample/products.csv", import.meta.url);
+export const SAMPLE_CSV = new URL("../../../../data/sample/products.csv", import.meta.url);
 
 export interface StepInput {
     stepType: "VALIDATE" | "TRANSFORM" | "GENERATE_REPORT" | "NOTIFY";
